@@ -227,3 +227,4 @@
 #more { scroll-margin-top: 90px; }
 @media (max-width: 600px) { .hero-site .everything { font-size: 14px; gap: 0 12px; margin-bottom: 10px; } .hero-site .demo-tip { display: none; } }
 @media (prefers-reduced-motion: reduce) { .see-more span { animation: none; } }
+.site a.see-more { text-decoration: none; text-transform: uppercase; font-weight: 800; font-size: clamp(20px, 2.6vw, 28px); letter-spacing: -.01em; color: var(--accent); }
