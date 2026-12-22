@@ -212,19 +212,9 @@
 @keyframes impress-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .top-impress button { animation: none; } }
 
-/* The chat is on the first screen, so people can try it straight away */
-.hero-site { padding-top: clamp(14px, 2.4vw, 30px); }
-.hero-site .one-ai { margin-bottom: 8px; font-size: clamp(24px, 3.6vw, 42px); }
-.hero-site .everything { margin-bottom: 14px; font-size: 16px; gap: 2px 18px; }
-.hero-site .demo { margin-top: 0; }
-.hero-site .demo-head { padding-block: 10px; }
-.hero-site .demo-thread { min-height: 70px; padding-block: 10px; }
-.demo-chips { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
-.demo-chips::-webkit-scrollbar { display: none; }
-.demo-chips button { flex: none; }
-.see-more { display: inline-block; margin: 22px 0 46px; font-weight: 600; font-size: 17px; color: var(--accent); }
-.see-more span { display: inline-block; animation: nudge 1.4s ease-in-out infinite; }
-#more { scroll-margin-top: 90px; }
-@media (max-width: 600px) { .hero-site .everything { font-size: 14px; gap: 0 12px; margin-bottom: 10px; } .hero-site .demo-tip { display: none; } }
-@media (prefers-reduced-motion: reduce) { .see-more span { animation: none; } }
-.site a.see-more { text-decoration: none; text-transform: uppercase; font-weight: 800; font-size: clamp(20px, 2.6vw, 28px); letter-spacing: -.01em; color: var(--accent); }
+/* "Try it out for free": a tab on the side that takes people to the chat. It hides while the chat is on the screen */
+.try-tab { position: fixed; z-index: 40; right: 0; top: 50%; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; padding: 24px 15px; border-radius: 0 18px 18px 0; background: var(--accent); color: var(--accent-ink) !important; font: 700 19px/1 var(--sans); text-decoration: none; white-space: nowrap; box-shadow: 0 10px 34px rgba(0, 0, 0, .3); transition: opacity .25s, visibility .25s, padding .15s; }
+.try-tab:hover { padding-left: 21px; }
+.try-tab.away { opacity: 0; visibility: hidden; }
+@media (max-width: 900px) { .try-tab { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); right: 16px; transform: none; writing-mode: horizontal-tb; padding: 17px 22px; border-radius: 999px; font-size: 17px; } .try-tab:hover { padding-left: 22px; } }
+#demo { scroll-margin-top: 96px; }

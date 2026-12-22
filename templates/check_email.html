@@ -8,10 +8,10 @@
   <script>
     (function () {
       try {
-        var t = localStorage.getItem("lucere-theme");
-        if (!t) { t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+        var t = localStorage.getItem("lucere-look");
+        if (!t) { t = "dark"; }   // Lucere starts dark
         document.documentElement.dataset.theme = t;
-      } catch (e) { document.documentElement.dataset.theme = "light"; }
+      } catch (e) { document.documentElement.dataset.theme = "dark"; }
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">

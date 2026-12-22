@@ -132,3 +132,16 @@ function drawQuiz() {
 drawSubjects();
 drawCard();
 drawQuiz();
+
+// "Try it out for free" on the side: go to the chat, ready to type
+(function () {
+  const tab = document.getElementById("try-tab"), demo = document.getElementById("demo"), input = document.getElementById("demo-input");
+  if (!tab || !demo) return;
+  tab.addEventListener("click", (e) => {
+    e.preventDefault();
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    demo.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    if (input) input.focus({ preventScroll: true });
+  });
+  if ("IntersectionObserver" in window) new IntersectionObserver((seen) => tab.classList.toggle("away", seen[0].isIntersecting), { threshold: 0.25 }).observe(demo);
+})();

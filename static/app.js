@@ -171,7 +171,7 @@ const root = document.documentElement;
 function setTheme(theme, save) {
   root.dataset.theme = theme;
   if (save) {
-    try { localStorage.setItem("lucere-theme", theme); } catch (e) { /* ignore */ }
+    try { localStorage.setItem("lucere-look", theme); } catch (e) { /* ignore */ }
   }
   $("theme-btn").textContent = theme === "dark" ? "Light mode" : "Dark mode";
   document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#1a1714" : "#f4efe6";
@@ -290,7 +290,7 @@ $("clear-data").addEventListener("click", (e) => {
   unsynced.clear();
   clearTimeout(syncSoon.timer);
   api("/me/clear", {}).catch(() => {}).finally(() => {
-    Object.keys(localStorage).filter((k) => k.startsWith("lucere-") && k !== "lucere-owner" && k !== "lucere-theme").forEach((k) => localStorage.removeItem(k));
+    Object.keys(localStorage).filter((k) => k.startsWith("lucere-") && k !== "lucere-owner" && k !== "lucere-look").forEach((k) => localStorage.removeItem(k));
     window.location.href = "/";
   });
 });

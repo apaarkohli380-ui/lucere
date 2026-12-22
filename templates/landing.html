@@ -10,10 +10,10 @@
   <script>
     (function () {
       try {
-        var t = localStorage.getItem("lucere-theme");
-        if (!t) { t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+        var t = localStorage.getItem("lucere-look");
+        if (!t) { t = "dark"; }   // Lucere starts dark
         document.documentElement.dataset.theme = t;
-      } catch (e) { document.documentElement.dataset.theme = "light"; }
+      } catch (e) { document.documentElement.dataset.theme = "dark"; }
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,6 +63,35 @@
       <ul class="everything">
         <li>Chat</li><li>Pictures</li><li>Slides</li><li>Documents</li><li>Homework</li><li>Quizzes</li><li>Code</li><li>Web search</li><li>Voice</li><li>Agent</li>
       </ul>
+      <p class="mega-label">Every year, free:</p>
+      <h1 class="mega"><span class="countup" data-to="18">18</span> BILLION</h1>
+      <p class="mega-sub">AI tokens.<sup>*</sup> <em>That's a whole lot of homework help.</em></p>
+
+      <div class="stat-row">
+        <div class="stat"><strong><span class="countup" data-to="2800" data-comma>2,800</span>+</strong><span>AI images a month<sup>*</sup></span></div>
+        <div class="stat"><strong><span class="countup" data-to="360000" data-comma>360,000</span></strong><span>web searches a month<sup>*</sup></span></div>
+        <div class="stat"><strong>10+</strong><span>AI models in one chat</span></div>
+        <div class="stat"><strong>AED 0</strong><span>No card needed</span></div>
+      </div>
+
+      <div class="never">
+        <p class="never-big">NEVER RUN OUT OF CREDITS!</p>
+        <p class="never-sub">When one AI reaches its daily limit, Lucere switches to the next one by itself. Groq, Google, Cloudflare and more: 10+ models in one chat, so you keep going.</p>
+      </div>
+
+      <p class="lead">Chat, study, code, make images and slides, edit photos, and hand off whole tasks to an agent. Lucere picks the best free AI for every job.</p>
+      <div class="top-impress">
+        <button type="button" class="btn-dark big" data-impress>Impress me</button>
+        <span>Give me one word. You get a game, slides, a quiz and a picture about it.</span>
+      </div>
+      <div class="hero-actions">
+        <a class="btn-primary big" href="/signup">Create your free account</a>
+        {% if google %}<a class="google-btn big" href="/auth/google">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Continue with Google
+      </a>{% else %}<a class="link-btn big" href="/login">I already have one</a>{% endif %}
+      </div>
+
       <!-- Try it now: a real chat, a few free messages -->
       <div class="demo" id="demo">
         <div class="demo-head">
@@ -100,36 +129,6 @@
             {% if google %}<a class="google-btn" href="/auth/google">Continue with Google</a>{% else %}<a class="link-btn" href="/login">Log in</a>{% endif %}
           </div>
         </div>
-      </div>
-      <a class="see-more" href="#more">But why Lucere? <span aria-hidden="true">↓</span></a>
-
-      <p class="mega-label" id="more">Every year, free:</p>
-      <h1 class="mega"><span class="countup" data-to="18">18</span> BILLION</h1>
-      <p class="mega-sub">AI tokens.<sup>*</sup> <em>That's a whole lot of homework help.</em></p>
-
-      <div class="stat-row">
-        <div class="stat"><strong><span class="countup" data-to="2800" data-comma>2,800</span>+</strong><span>AI images a month<sup>*</sup></span></div>
-        <div class="stat"><strong><span class="countup" data-to="360000" data-comma>360,000</span></strong><span>web searches a month<sup>*</sup></span></div>
-        <div class="stat"><strong>10+</strong><span>AI models in one chat</span></div>
-        <div class="stat"><strong>AED 0</strong><span>No card needed</span></div>
-      </div>
-
-      <div class="never">
-        <p class="never-big">NEVER RUN OUT OF CREDITS!</p>
-        <p class="never-sub">When one AI reaches its daily limit, Lucere switches to the next one by itself. Groq, Google, Cloudflare and more: 10+ models in one chat, so you keep going.</p>
-      </div>
-
-      <p class="lead">Chat, study, code, make images and slides, edit photos, and hand off whole tasks to an agent. Lucere picks the best free AI for every job.</p>
-      <div class="top-impress">
-        <button type="button" class="btn-dark big" data-impress>Impress me</button>
-        <span>Give me one word. You get a game, slides, a quiz and a picture about it.</span>
-      </div>
-      <div class="hero-actions">
-        <a class="btn-primary big" href="/signup">Create your free account</a>
-        {% if google %}<a class="google-btn big" href="/auth/google">
-        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-        Continue with Google
-      </a>{% else %}<a class="link-btn big" href="/login">I already have one</a>{% endif %}
       </div>
     </section>
 
@@ -458,5 +457,6 @@
       });
     })();
   </script>
+  <a class="try-tab" id="try-tab" href="#demo">Try it out for free</a>
 </body>
 </html>

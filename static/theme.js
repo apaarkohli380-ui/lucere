@@ -4,7 +4,7 @@
   function flip() {
     var next = current() === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("lucere-theme", next); } catch (e) { /* private mode: fine */ }
+    try { localStorage.setItem("lucere-look", next); } catch (e) { /* private mode: fine */ }
   }
   document.addEventListener("click", function (e) {
     var btn = e.target.closest && e.target.closest(".theme-toggle");
