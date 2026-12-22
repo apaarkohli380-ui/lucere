@@ -60,7 +60,7 @@ TRIAL_MESSAGES = int(os.getenv("TRIAL_MESSAGES", "3"))       # free tries online
 SEARCH_LIMIT = int(os.getenv("SEARCH_LIMIT", "15"))          # web searches per person...
 SEARCH_WINDOW = 2 * 60 * 60                                  # ...every 2 hours
 DEMO_MESSAGES = int(os.getenv("DEMO_MESSAGES", "3"))         # homepage chat before signing up, per visitor a day
-IMPRESS_TRIES = int(os.getenv("IMPRESS_TRIES", "3"))         # homepage "Impress me" words, per visitor a day
+IMPRESS_TRIES = int(os.getenv("IMPRESS_TRIES", "2"))         # homepage "Impress me" words, per visitor a day
 DEMO_DAILY_LIMIT = int(os.getenv("DEMO_DAILY_LIMIT", "500"))  # homepage chat for everyone together, a day
 DEMO_IMAGE_LIMIT = int(os.getenv("DEMO_IMAGE_LIMIT", "40"))   # homepage pictures for everyone together, a day
 

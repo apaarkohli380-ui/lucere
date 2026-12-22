@@ -16,6 +16,24 @@
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let dialog = null, stopGame = null, run = 0;
 
+  // People who are not signed in get 2 free worlds, then go straight to sign-up
+  const FREE_WORLDS = 2;
+  const worldsUsed = () => { try { return Number(localStorage.getItem("lucere-worlds") || 0); } catch (e) { return 0; } };
+  function allowed() {
+    if (inApp) return true;
+    if (worldsUsed() >= FREE_WORLDS) { signupWall(); return false; }
+    try { localStorage.setItem("lucere-worlds", String(worldsUsed() + 1)); } catch (e) { /* private mode: the server limit still applies */ }
+    return true;
+  }
+  function signupWall() {
+    leave();
+    dialog.replaceChildren(closeButton(), el("div", "imp-ask", "",
+      el("h2", "", "You've used your 2 free Impress me tries."),
+      el("p", "imp-sub", "Make a free account to keep going. Then Impress me with any word you like: games, slides, a quiz and a picture."),
+      el("a", "imp-go", "Create your free account")));
+    dialog.querySelector("a.imp-go").href = "/signup";
+  }
+
   // Small helper: make an element with a class, some text and children
   function el(tag, className, text, ...children) {
     const node = document.createElement(tag);
@@ -51,6 +69,7 @@
   }
   // A visitor who taps an idea gets the ready-made world. People with an account get a new one from their own AI.
   async function pick(word) {
+    if (!allowed()) return;
     const world = inApp ? null : await readyWorld(word);
     if (world) { leave(); show(world, "Ready-made. Type any other word and the AI builds it live.", true); } else build(word);
   }
@@ -67,7 +86,7 @@
     input.placeholder = label;
     input.setAttribute("aria-label", "Your word");
     const form = el("form", "imp-form", "", input, el("button", "imp-go", "Go"));
-    form.addEventListener("submit", (e) => { e.preventDefault(); if (input.value.trim()) build(input.value.trim()); else input.focus(); });
+    form.addEventListener("submit", (e) => { e.preventDefault(); if (!input.value.trim()) { input.focus(); return; } if (allowed()) build(input.value.trim()); });
     return form;
   }
   function ask(title, message) {
@@ -392,7 +411,7 @@
     const input = form.querySelector("input");
     if (!input.value.trim()) { input.focus(); return; }
     open();
-    build(input.value.trim());
+    if (allowed()) build(input.value.trim());
   }));
   window.lucereImpress = () => open();
 })();
