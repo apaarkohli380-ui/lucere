@@ -1,107 +1,1378 @@
-from flask import Flask, render_template, request, jsonify
-from dotenv import load_dotenv
+"""
+Lucere - the main server file.
+
+The other files:
+  ai.py        - talking to AI models, with fallbacks (model plans and rules)
+  features.py  - web search, images, study tools, documents, email, calendar
+  agent.py     - the agent that plans a task and uses tools
+  exports.py   - Word, PDF, PowerPoint and Excel files, and reading uploads
+  accounts.py  - sign up, log in, locked API keys, synced chats
+  impress.py   - the "Impress me" button
+
+This file has the ROUTES: the addresses the web page talks to.
+"""
+
 import os
+import json
+import time
+import uuid
+import base64
+import threading
+from urllib.parse import quote
+from datetime import date
+
+import secrets
 import requests
 
-load_dotenv()
+from flask import Flask, render_template, request, jsonify, send_from_directory, session, redirect, g, Response, stream_with_context
+from dotenv import load_dotenv
 
-# Which Gemini model does each job.
-# Chat answers use the main model.
-# Titles are short, so they use the fast one.
-CHAT_MODEL = "gemini-3.5-flash-lite"
-TITLE_MODEL = "gemini-3.5-flash-lite"
+load_dotenv()   # read the keys in .env before the other files need them
 
-# Rules the AI follows in every chat reply.
-# Money is written in words, so the $ sign is only used for maths.
-CHAT_RULES = (
-    "Never put a currency symbol such as $ in front of a number. "
-    "Write money in words instead, for example 'twelve dollars' or 'five dirhams'. "
-    "Use $ signs only for maths formulas."
-)
+import ai
+import features
+import agent
+import exports
+import accounts
+import brain
+import impress
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024   # uploads up to 12 MB
+app.secret_key = accounts.secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True          # page scripts cannot read the log-in cookie
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"         # other websites cannot use it
+app.config["SESSION_COOKIE_SECURE"] = ai.public_mode()  # online: only sent over https
+app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 24 * 30   # stay logged in for 30 days
 
-def call_gemini(model, contents, system_text=None):
-    """Sends the conversation to one Gemini model. Returns (text, error).
-    system_text is optional: it holds rules the AI should always follow."""
-    key = os.getenv("GEMINI_API_KEY")
-    if not key:
-        return None, "No GEMINI_API_KEY found in .env"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+EXPORT_DIR = os.path.join(BASE_DIR, "static", "files")
+DATA_DIR = os.path.join(BASE_DIR, "data")
+os.makedirs(EXPORT_DIR, exist_ok=True)
+os.makedirs(DATA_DIR, exist_ok=True)
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
-    body = {"contents": contents}
+MAX_MESSAGE_CHARS = 40000
+MAX_EXPORT_CHARS = 200000
+FILE_LIFETIME = 24 * 60 * 60     # downloads are deleted after one day
+TRIAL_MESSAGES = int(os.getenv("TRIAL_MESSAGES", "3"))       # free tries online without own keys
+SEARCH_LIMIT = int(os.getenv("SEARCH_LIMIT", "15"))          # web searches per person...
+SEARCH_WINDOW = 2 * 60 * 60                                  # ...every 2 hours
+DEMO_MESSAGES = int(os.getenv("DEMO_MESSAGES", "3"))         # homepage chat before signing up, per visitor a day
+IMPRESS_TRIES = int(os.getenv("IMPRESS_TRIES", "3"))         # homepage "Impress me" words, per visitor a day
+DEMO_DAILY_LIMIT = int(os.getenv("DEMO_DAILY_LIMIT", "500"))  # homepage chat for everyone together, a day
+DEMO_IMAGE_LIMIT = int(os.getenv("DEMO_IMAGE_LIMIT", "40"))   # homepage pictures for everyone together, a day
 
-    # Only add the rules when some were given
-    if system_text:
-        body["systemInstruction"] = {"parts": [{"text": system_text}]}
 
-    response = requests.post(url, headers=headers, json=body, timeout=60)
-    if response.status_code != 200:
-        return None, f"Gemini returned status {response.status_code}"
+# ======================================================================
+# 1. LIMITS - free trial and web searches
+#    Counted by internet address and saved to a file, so a new browser
+#    or a private window does not reset them.
+# ======================================================================
 
-    data = response.json()
-    text = data["candidates"][0]["content"]["parts"][0]["text"]
-    return text.strip(), None
+USAGE_FILE = os.path.join(DATA_DIR, "usage.json")
+usage_lock = threading.Lock()
+
+
+def load_usage():
+    try:
+        with open(USAGE_FILE) as file:
+            data = json.load(file)
+            return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+usage = load_usage()
+
+
+def save_usage():
+    try:
+        with open(USAGE_FILE, "w") as file:
+            json.dump(usage, file)
+    except OSError as error:
+        print(f"Could not save usage: {error}")
+
+
+def visitor_id():
+    """The visitor's real internet address.
+    Hosts like Render and Cloudflare ADD the real address at the END of X-Forwarded-For,
+    so we use the last one. (The first ones can be faked by the visitor.)"""
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[-1].strip()[:64]
+    return request.remote_addr or "unknown"
+
+
+def tidy_usage():
+    """Forget old records so the usage file never keeps growing."""
+    today = date.today().isoformat()
+    now = time.time()
+    for key in list(usage):
+        value = usage[key]
+        if key.startswith("trial:") and (not isinstance(value, dict) or value.get("day") != today):
+            del usage[key]
+        elif key.startswith(("login:", "signup:")) and not any(now - t < 60 * 60 for t in value):
+            del usage[key]
+        elif key.startswith("search:") and (not isinstance(value, list) or not any(now - t < SEARCH_WINDOW for t in value)):
+            del usage[key]
+
+
+def trial_keys():
+    """Free tries are counted for the internet address AND for the account."""
+    keys = ["trial:" + visitor_id()]
+    if getattr(g, "user", None):
+        keys.append("trial:user:" + str(g.user["id"]))
+    return keys
+
+
+def trial_left():
+    if not ai.public_mode() or ai.has_own_keys():
+        return None   # no limit
+    left = TRIAL_MESSAGES
+    for key in trial_keys():
+        record = usage.get(key, {})
+        if record.get("day") == date.today().isoformat():
+            left = min(left, max(0, TRIAL_MESSAGES - record.get("count", 0)))
+    return left
+
+
+def use_trial():
+    """Count one use. When the free tries are used up, carry on with the AI that needs no key."""
+    if not ai.public_mode() or ai.has_own_keys():
+        return None
+    with usage_lock:
+        today = date.today().isoformat()
+        records = {}
+        for key in trial_keys():
+            record = usage.get(key, {})
+            if record.get("day") != today:
+                record = {"day": today, "count": 0}
+            if record["count"] >= TRIAL_MESSAGES:
+                g.no_key_mode = True
+                return None
+            records[key] = record
+        for key, record in records.items():
+            record["count"] += 1
+            usage[key] = record
+        tidy_usage()
+        save_usage()
+    return None
+
+
+def demo_left():
+    """Homepage chat messages this visitor has left today."""
+    record = usage.get("trial:demo:" + visitor_id(), {})
+    if record.get("day") != date.today().isoformat():
+        return DEMO_MESSAGES
+    return max(0, DEMO_MESSAGES - record.get("count", 0))
+
+
+def use_demo():
+    """Count one homepage chat message. Returns an error message, or None."""
+    with usage_lock:
+        today = date.today().isoformat()
+        mine_key, all_key = "trial:demo:" + visitor_id(), "trial:demo-all"
+        mine = usage.get(mine_key, {})
+        everyone = usage.get(all_key, {})
+        if mine.get("day") != today:
+            mine = {"day": today, "count": 0}
+        if everyone.get("day") != today:
+            everyone = {"day": today, "count": 0}
+        if mine["count"] >= DEMO_MESSAGES:
+            return "That's your 3 free messages for today. Create a free account to keep going!"
+        if everyone["count"] >= DEMO_DAILY_LIMIT:
+            return "The free demo is very busy today. Create a free account to keep going!"
+        mine["count"] += 1
+        everyone["count"] += 1
+        usage[mine_key], usage[all_key] = mine, everyone
+        tidy_usage()
+        save_usage()
+    return None
+
+
+def give_back(mine_key):
+    """The AI did not answer, so the visitor gets that try back."""
+    with usage_lock:
+        for key in (mine_key, "trial:demo-all"):
+            if usage.get(key, {}).get("count", 0) > 0:
+                usage[key]["count"] -= 1
+        save_usage()
+
+
+def give_back_demo():
+    give_back("trial:demo:" + visitor_id())
+
+
+def use_impress():
+    """Count one homepage "Impress me" word. It has its own tries, so it never uses up the chat messages."""
+    with usage_lock:
+        today = date.today().isoformat()
+        keys = ("trial:impress:" + visitor_id(), "trial:demo-all")
+        counts = [usage[k]["count"] if usage.get(k, {}).get("day") == today else 0 for k in keys]
+        if counts[0] >= IMPRESS_TRIES or counts[1] >= DEMO_DAILY_LIMIT:
+            return False
+        for key, count in zip(keys, counts):
+            usage[key] = {"day": today, "count": count + 1}
+        tidy_usage()
+        save_usage()
+    return True
+
+
+def demo_image_allowed():
+    """Pictures on the homepage share one small daily pool, so your own images never run out."""
+    with usage_lock:
+        today = date.today().isoformat()
+        record = usage.get("trial:demo-img", {})
+        if record.get("day") != today:
+            record = {"day": today, "count": 0}
+        if record["count"] >= DEMO_IMAGE_LIMIT:
+            return False
+        record["count"] += 1
+        usage["trial:demo-img"] = record
+        save_usage()
+    return True
+
+
+DEMO_RULES = (
+    "You are Lucere, a friendly free AI helper for students and everyone else. "
+    "This is a short demo on Lucere's homepage, so keep every answer under 150 words. "
+    "Use simple words, short paragraphs and **bold** for key words. You may use '- ' bullet lists. "
+    "Do not use tables or code blocks. Write maths with $...$ inside a sentence and $$...$$ on its own line, "
+    "for example $a = 6\\,\\text{m/s}^2$. Never write maths code without the $ signs. "
+    "If web results are given, use them and cite them like [1]. "
+    "If asked for slides, quizzes, flashcards, files or long code, say that the full Lucere "
+    "can do that once they create a free account, and give a short taste of it here."
+)
+
+
+def search_allowed():
+    """Web searches on the owner's TinyFish key are limited per person."""
+    if "TINYFISH_API_KEY" in ai.user_keys():
+        return True
+    with usage_lock:
+        key = "search:" + visitor_id()
+        now = time.time()
+        times = [t for t in usage.get(key, []) if now - t < SEARCH_WINDOW]
+        if len(times) >= SEARCH_LIMIT:
+            usage[key] = times
+            return False
+        times.append(now)
+        usage[key] = times
+        tidy_usage()
+        save_usage()
+    return True
+
+
+def suggest_search(question, reply, history, data):
+    """When the answer may be out of date and Search was off, offer a search.
+    Returns what to search for, or an empty string."""
+    if data.get("search") or data.get("space") == "code" or data.get("image"):
+        return ""
+    # "no, that's wrong" only calls for a search if the question was about something that changes
+    before = features.last_question(history)
+    corrected = features.is_pushback(question) and (features.needs_fresh_info(before) or brain.needs_search(before))
+    if brain.needs_search(question) or features.needs_fresh_info(question) or features.sounds_unsure(reply) or corrected:
+        return features.search_query(question, history)
+    return ""
+
+
+def limited_search(query):
+    """Web search that respects the limit. Returns None when the limit is reached."""
+    if not search_allowed():
+        return None
+    return features.web_search(query)
+
+
+# Addresses anyone can open without logging in
+OPEN_PATHS = {"/", "/login", "/signup", "/logout", "/info", "/auth/google", "/auth/google/callback", "/try",
+              "/impress", "/impress/picture", "/privacy", "/terms"}
+
+
+@app.before_request
+def load_user():
+    """Find who is logged in, and unlock their keys for this request."""
+    g.user = accounts.get_user(session.get("uid"))
+    g.user_keys = accounts.get_keys(g.user) if g.user else {}
+    if g.user is None and session.get("uid"):
+        session.clear()   # the account was deleted
+
+    path = request.path
+    if path in OPEN_PATHS or path.startswith("/static/"):
+        return None
+    if g.user is None:
+        if request.method == "GET" and not path.startswith(("/email/", "/me/", "/download/")):
+            return redirect("/login")
+        return jsonify({"error": "Please log in again.", "code": "login"}), 401
+    # Requests from Lucere's own page carry this header; other websites cannot add it
+    if request.method == "POST" and request.headers.get("X-Lucere") != "1" and not path.startswith(("/read-file",)):
+        if not (request.form and request.form.get("csrf") == session.get("csrf")):
+            return jsonify({"error": "Blocked a request that did not come from Lucere."}), 403
+    return None
+
+
+@app.before_request
+def protect_local_lucere():
+    """On your own computer, only answer pages opened at localhost.
+    This stops other websites from talking to your Lucere (and your email)."""
+    if ai.public_mode():
+        return None
+    host = request.host.split(":")[0]
+    if host not in ("localhost", "127.0.0.1", "[::1]"):
+        return jsonify({"error": "Open Lucere at http://127.0.0.1:5001"}), 403
+    origin = request.headers.get("Origin", "")
+    if request.method == "POST" and origin and origin.split("//")[-1] != request.host:
+        return jsonify({"error": "Blocked a request from another website."}), 403
+    return None
+
+
+# ======================================================================
+# 2. SMALL HELPERS
+# ======================================================================
+
+def get_data():
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def busy_error():
+    if ai.has_own_keys():
+        message = "Your free AIs are all busy or used up right now. Wait a minute, or add another free key."
+    else:
+        message = "The free AI is full right now. Wait a minute, or add your own free key to skip the queue."
+    return jsonify({"error": message, "code": "add_key"}), 502
+
+
+def needs_key(service, what):
+    return jsonify({"error": f"{what} needs a free {service} key.", "code": "add_key"}), 400
+
+
+@app.after_request
+def suggest_key(response):
+    """Tell the page when the no-key AI answered, so it can offer to add a key."""
+    if getattr(g, "no_key_answer", False):
+        response.headers["X-Lucere-No-Key"] = "used-up" if ai.has_own_keys() else "none"
+    return response
+
+
+def get_things(data):
+    return brain.clean_things(data.get("things"))
+
+
+def extra_rules(data):
+    """A project's custom instructions, plus what Lucere remembers."""
+    return (project_rules(data) + brain.background(data.get("memory"), get_things(data))).strip()
+
+
+def asked_text(data):
+    """The person's own words and the chat, for the document and study writers."""
+    return features.person_asked(str(data.get("request") or "")[:3000], ai.clean_history(data.get("history"), 6))
+
+
+def earlier_image(name):
+    """Open a picture Lucere made before (from its web address), or None."""
+    name = os.path.basename(str(name or ""))
+    path = os.path.join(features.IMAGE_DIR, name)
+    if name and os.path.isfile(path):
+        with open(path, "rb") as file:
+            return file.read()
+    return None
+
+
+def project_rules(data):
+    instructions = str(data.get("instructions", "")).strip()[:2000]
+    if not instructions:
+        return ""
+    return "The person set these instructions for this project. Follow them: " + instructions
+
+
+IMAGE_LIFETIME = 14 * 24 * 60 * 60   # created images are kept for two weeks
+
+
+def clean_old_files():
+    now = time.time()
+    for folder, lifetime in ((EXPORT_DIR, FILE_LIFETIME), (features.IMAGE_DIR, IMAGE_LIFETIME)):
+        for name in os.listdir(folder):
+            path = os.path.join(folder, name)
+            if os.path.isfile(path) and now - os.path.getmtime(path) > lifetime:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+
+
+def safe_name(title):
+    kept = "".join(ch for ch in str(title) if ch.isalnum() or ch in " .-_()")
+    return kept.strip()[:60] or "Document"
+
+
+def save_text_file(text, title, extension):
+    """Save text (like a calendar event) as a download. Returns {name, url}."""
+    clean_old_files()
+    file_name = f"{uuid.uuid4().hex}.{extension}"
+    with open(os.path.join(EXPORT_DIR, file_name), "w", encoding="utf-8") as file:
+        file.write(text)
+    nice = f"{safe_name(title)}.{extension}"
+    return {"name": nice, "url": f"/download/{file_name}?name={quote(nice)}"}
+
+
+def title_from(body, fallback):
+    """Use the AI's own title (its first bold line) if it has one, e.g. 'Solar Power'."""
+    first = body.strip().split("\n")[0].strip() if body else ""
+    if first.startswith(("**", "#")):
+        clean = first.strip("#* ").rstrip(":").strip()
+        if 2 <= len(clean) <= 80:
+            return clean
+    return fallback
+
+
+def study_title(topic):
+    topic = str(topic or "").strip()
+    return topic[:60] if topic else "Your notes"
+
+
+# ======================================================================
+# 3. PAGES AND INFO
+# ======================================================================
+
+def csrf_token():
+    if not session.get("csrf"):
+        session["csrf"] = secrets.token_urlsafe(24)
+    return session["csrf"]
+
+
+def login_allowed(email):
+    """At most 10 log-in tries every 15 minutes, per internet address and per email."""
+    now = time.time()
+    with usage_lock:
+        for key in ("login:" + visitor_id(), "login:" + accounts.clean_email(email)):
+            times = [t for t in usage.get(key, []) if now - t < 15 * 60]
+            if len(times) >= 10:
+                return False
+        for key in ("login:" + visitor_id(), "login:" + accounts.clean_email(email)):
+            usage[key] = [t for t in usage.get(key, []) if now - t < 15 * 60] + [now]
+        save_usage()
+    return True
+
+
+def signup_allowed():
+    """At most 5 new accounts an hour from one internet address. This stops robots."""
+    now = time.time()
+    key = "signup:" + visitor_id()
+    with usage_lock:
+        times = [t for t in usage.get(key, []) if now - t < 60 * 60]
+        if len(times) >= 5:
+            return False
+        usage[key] = times + [now]
+        save_usage()
+    return True
+
+
+def start_session(user):
+    session.clear()
+    session["uid"] = user["id"]
+    session.permanent = True
+    csrf_token()
+
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+    if g.user is None:
+        return render_template("landing.html", trial=TRIAL_MESSAGES, public=ai.public_mode(), google=google_ready(),
+                               demo_left=demo_left(), demo_total=DEMO_MESSAGES)
+    if not g.user["onboarded"]:
+        return redirect("/welcome")
+    data = accounts.get_all_data(g.user["id"])
+    if g.user["name"] and "lucere-name" not in data:
+        data["lucere-name"] = g.user["name"]
+    return render_template("index.html", data=data, user_email=g.user["email"])
+
+
+@app.route("/try", methods=["POST"])
+def try_chat():
+    """The chat on the homepage: a few free messages before signing up.
+    It has the real things: Fast, Normal and Deep, web search, and pictures."""
+    if request.headers.get("X-Lucere") != "1":
+        return jsonify({"error": "Blocked a request that did not come from Lucere."}), 403
+    data = get_data()
+    message = str(data.get("message") or "").strip()[:1000]
+    if not message:
+        return jsonify({"error": "Type a message first."}), 400
+    error = use_demo()
+    if error:
+        return jsonify({"error": error, "code": "demo_over", "left": 0}), 429
+
+    history = ai.clean_history(data.get("history"), limit=6)
+    for item in history:
+        item["text"] = item["text"][:2000]
+
+    # A picture?
+    if features.wants_image(message, history) and demo_image_allowed():
+        picture, _ = features.make_picture(message, history, check=False)
+        if picture:
+            return jsonify({"reply": "Here is your image! With a free account you can make lots more, and edit your own photos too.",
+                            "images": [features.save_image(picture)], "sources": [], "left": demo_left()})
+
+    rules = DEMO_RULES
+    text = message
+    sources, note = [], ""
+    if data.get("search") or brain.needs_search(message):   # "who is the PM" always needs a fresh look
+        results, _ = features.smart_search(message, history, limited_search)
+        if results:
+            sources = results[:5]
+            text = message + "\n\n" + features.results_as_text(sources)
+            rules = rules + " " + ai.SEARCH_RULES
+        else:
+            note = "Web search was not available, so this answer is from the AI alone."
+
+    contents = history + [{"role": "user", "text": text}]
+    mode = data.get("mode")
+    if mode == "deep":
+        reply = ai.ask_deep(contents, rules)
+    elif mode == "normal":
+        reply = ai.ask_ai(ai.NORMAL_PLAN, contents, rules)
+    else:
+        reply = ai.ask_ai(ai.FAST_PLAN, contents, rules)
+
+    if not reply:
+        give_back_demo()
+        return jsonify({"error": "The AI is busy right now. Please try again in a minute.", "left": demo_left()}), 503
+    return jsonify({"reply": reply, "sources": [{"title": r.get("title", ""), "url": r.get("url", "")} for r in sources],
+                    "note": note, "left": demo_left(),
+                    "suggest_search": "" if sources else suggest_search(message, reply, history, data)})
+
+
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    if g.user:
+        return redirect("/")
+    error = ""
+    form = {"email": "", "name": ""}
+    if request.method == "POST":
+        form = {"email": request.form.get("email", ""), "name": request.form.get("name", "")}
+        if request.form.get("csrf") != session.get("csrf"):
+            error = "Please try again."
+        elif request.form.get("password", "") != request.form.get("password2", ""):
+            error = "The two passwords are different."
+        elif ai.public_mode() and not signup_allowed():
+            error = "Too many new accounts from here. Please try again in an hour."
+        else:
+            user, error = accounts.create_user(form["email"], request.form.get("password", ""), form["name"])
+            if user:
+                start_session(user)
+                return redirect("/welcome")
+    return render_template("auth.html", mode="signup", error=error, form=form, csrf=csrf_token(), google=google_ready())
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if g.user:
+        return redirect("/")
+    error = ""
+    form = {"email": ""}
+    if request.method == "POST":
+        form = {"email": request.form.get("email", "")}
+        if request.form.get("csrf") != session.get("csrf"):
+            error = "Please try again."
+        elif not login_allowed(form["email"]):
+            error = "Too many tries. Please wait 15 minutes."
+        else:
+            user = accounts.check_login(form["email"], request.form.get("password", ""))
+            if user:
+                start_session(user)
+                return redirect("/")
+            error = "That email and password do not match."
+    return render_template("auth.html", mode="login", error=error, form=form, csrf=csrf_token(), google=google_ready())
+
+
+# ---------- Log in with Google ----------
+# Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env (see README). The button only shows when they are set.
+
+def google_ready():
+    return bool(os.getenv("GOOGLE_CLIENT_ID") and os.getenv("GOOGLE_CLIENT_SECRET"))
+
+
+def google_redirect_uri():
+    if os.getenv("GOOGLE_REDIRECT_URI"):
+        return os.getenv("GOOGLE_REDIRECT_URI")
+    root = request.host_url
+    if ai.public_mode() and root.startswith("http://"):
+        root = "https://" + root[len("http://"):]   # online hosts sit behind https
+    return root + "auth/google/callback"
+
+
+@app.route("/auth/google")
+def google_start():
+    if not google_ready():
+        return redirect("/login")
+    state = secrets.token_urlsafe(24)
+    session["google_state"] = state
+    params = {
+        "client_id": os.getenv("GOOGLE_CLIENT_ID"),
+        "redirect_uri": google_redirect_uri(),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+    }
+    query = "&".join(f"{k}={quote(v, safe='')}" for k, v in params.items())
+    return redirect("https://accounts.google.com/o/oauth2/v2/auth?" + query)
+
+
+def google_error(message):
+    return render_template("auth.html", mode="login", error=message, form={"email": ""},
+                           csrf=csrf_token(), google=google_ready())
+
+
+@app.route("/auth/google/callback")
+def google_callback():
+    expected = session.pop("google_state", None)
+    if not expected or request.args.get("state") != expected:
+        return google_error("Google sign-in took too long or was interrupted. Please try again.")
+    if request.args.get("error") or not request.args.get("code"):
+        return google_error("Google sign-in was cancelled.")
+    try:
+        token = requests.post("https://oauth2.googleapis.com/token", data={
+            "code": request.args["code"],
+            "client_id": os.getenv("GOOGLE_CLIENT_ID"),
+            "client_secret": os.getenv("GOOGLE_CLIENT_SECRET"),
+            "redirect_uri": google_redirect_uri(),
+            "grant_type": "authorization_code",
+        }, timeout=20).json()
+        info = requests.get("https://openidconnect.googleapis.com/v1/userinfo",
+                            headers={"Authorization": "Bearer " + token.get("access_token", "")},
+                            timeout=20).json()
+    except (requests.RequestException, ValueError):
+        return google_error("Could not reach Google. Please try again.")
+    if not info.get("email") or info.get("email_verified") is not True:
+        return google_error("Google did not share a checked email address.")
+    user, is_new = accounts.google_user(info["email"], info.get("given_name") or info.get("name", ""))
+    if not user:
+        return google_error("Could not sign you in with Google.")
+    start_session(user)
+    return redirect("/welcome" if not user["onboarded"] else "/")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect("/")
+
+
+@app.route("/welcome")
+def welcome():
+    keys = accounts.key_status(g.user_keys)
+    return render_template("welcome.html", user=g.user, keys=keys, local=not ai.public_mode(),
+                           env_keys=[n for n in ai.KEY_NAMES if os.getenv(n)] if not ai.public_mode() else [])
+
+
+@app.route("/privacy")
+def privacy():
+    return render_template("legal.html", page="privacy", contact=os.getenv("CONTACT_EMAIL", ""))
+
+
+@app.route("/terms")
+def terms():
+    return render_template("legal.html", page="terms", contact=os.getenv("CONTACT_EMAIL", ""))
+
+
+# ---------- The "Impress me" button ----------
+
+picture_ideas = {}   # {ticket: picture description}. The page gets only the ticket, so it cannot ask for other pictures.
+
+
+@app.route("/impress", methods=["POST"])
+def impress_me():
+    """One word in, a whole little world out. Works on the homepage too, with its own free tries."""
+    if request.headers.get("X-Lucere") != "1":
+        return jsonify({"error": "Blocked a request that did not come from Lucere."}), 403
+    word = str(get_data().get("word") or "").strip()[:60]
+    if not word:
+        return jsonify({"error": "Type a word first."}), 400
+    if g.user:
+        blocked = use_trial()
+        if blocked:
+            return blocked
+    elif not use_impress():
+        return jsonify({"world": None, "problem": "used"})
+    world, problem = impress.build_world(word)
+    if not world:
+        if not g.user:
+            give_back("trial:impress:" + visitor_id())
+        return jsonify({"world": None, "problem": problem})
+    ticket = ""
+    if world["picture"]:
+        ticket = secrets.token_urlsafe(12)
+        while len(picture_ideas) > 200:
+            picture_ideas.pop(next(iter(picture_ideas)))
+        picture_ideas[ticket] = world["picture"]
+    return jsonify({"world": dict(world, picture=ticket), "problem": ""})
+
+
+@app.route("/impress/picture", methods=["POST"])
+def impress_picture():
+    if request.headers.get("X-Lucere") != "1":
+        return jsonify({"error": "Blocked a request that did not come from Lucere."}), 403
+    idea = picture_ideas.pop(str(get_data().get("ticket") or ""), None)
+    if not idea or not (g.user or demo_image_allowed()):
+        return jsonify({"url": ""})
+    clean_old_files()
+    picture = features.create_image(idea, "landscape")
+    return jsonify({"url": features.save_image(picture) if picture else ""})
+
+
+# ======================================================================
+# 3b. ACCOUNT: keys, synced data, settings
+# ======================================================================
+
+@app.route("/me/keys", methods=["GET", "POST"])
+def my_keys():
+    if request.method == "GET":
+        return jsonify({"keys": accounts.key_status(g.user_keys)})
+    data = get_data()
+    keys = dict(g.user_keys)
+    for name in ai.KEY_NAMES:
+        if name in data:
+            value = str(data.get(name) or "").strip()
+            if value:
+                keys[name] = value
+            else:
+                keys.pop(name, None)   # an empty box removes the key
+    saved = accounts.save_keys(g.user["id"], keys)
+    return jsonify({"keys": accounts.key_status(saved)})
+
+
+@app.route("/me/keys/test", methods=["POST"])
+def test_my_key():
+    data = get_data()
+    name = data.get("name")
+    value = str(data.get("value") or "").strip() or g.user_keys.get(name, "")
+    if name == "CLOUDFLARE_ACCOUNT_ID":
+        return jsonify({"ok": bool(value) and len(value) >= 20, "message": "Saved" if value else "Missing"})
+    if not value:
+        return jsonify({"ok": False, "message": "Paste the key first."})
+    account_id = str(data.get("account_id") or "").strip() or g.user_keys.get("CLOUDFLARE_ACCOUNT_ID", "")
+    ok, message = ai.test_key(name, value, account_id)
+    return jsonify({"ok": ok, "message": message})
+
+
+@app.route("/me/keys/connect", methods=["POST"])
+def connect_key():
+    """Paste anything: find the key in it, test it, and save it, in one go."""
+    data = get_data()
+    found = ai.read_pasted(str(data.get("service") or ""), data.get("text"))
+    if not found:
+        return jsonify({"ok": False, "message": "I could not see a key in that. Copy it again, then press Paste."})
+    keys = dict(g.user_keys)
+    keys.update(found)
+    if any(name.startswith("CLOUDFLARE") for name in found):
+        token, account = keys.get("CLOUDFLARE_API_TOKEN", ""), keys.get("CLOUDFLARE_ACCOUNT_ID", "")
+        if token and not account:
+            account = ai.find_cloudflare_account(token)
+            if account:
+                keys["CLOUDFLARE_ACCOUNT_ID"] = account
+        if not token or not account:   # one half is here: keep it and ask for the other half
+            accounts.save_keys(g.user["id"], keys)
+            missing = "API token" if not token else "Account ID"
+            return jsonify({"ok": True, "half": True, "service": "cloudflare",
+                            "message": f"Got it. Now copy the {missing} from the same page and press Paste again."})
+        name, value = "CLOUDFLARE_API_TOKEN", token
+    else:
+        name, value = next(iter(found.items()))
+        account = ""
+    ok, message = ai.test_key(name, value, account)
+    if ok:
+        accounts.save_keys(g.user["id"], keys)
+    return jsonify({"ok": ok, "message": message, "service": name.split("_")[0].lower()})
+
+
+@app.route("/me/data/<key>", methods=["POST"])
+def save_my_data(key):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or "value" not in payload:
+        return jsonify({"error": "Nothing to save."}), 400
+    error = accounts.save_data(g.user["id"], key, payload["value"])
+    if error:
+        return jsonify({"error": error}), 400
+    if key == "lucere-name":
+        accounts.set_name(g.user["id"], str(payload["value"] or ""))
+    return jsonify({"saved": True})
+
+
+@app.route("/me/onboarded", methods=["POST"])
+def onboarded():
+    accounts.set_onboarded(g.user["id"])
+    name = str(get_data().get("name", "")).strip()
+    if name:
+        accounts.set_name(g.user["id"], name)
+        accounts.save_data(g.user["id"], "lucere-name", name[:40])
+    return jsonify({"done": True})
+
+
+@app.route("/me/password", methods=["POST"])
+def my_password():
+    data = get_data()
+    error = accounts.change_password(g.user["id"], str(data.get("old", "")), str(data.get("new", "")))
+    if error:
+        return jsonify({"error": error}), 400
+    return jsonify({"changed": True})
+
+
+@app.route("/me/clear", methods=["POST"])
+def clear_my_data():
+    for key in accounts.DATA_KEYS:
+        accounts.save_data(g.user["id"], key, None)
+    return jsonify({"cleared": True})
+
+
+@app.route("/me/delete", methods=["POST"])
+def delete_me():
+    if get_data().get("confirm") != "DELETE":
+        return jsonify({"error": "Type DELETE to confirm."}), 400
+    accounts.delete_user(g.user["id"])
+    session.clear()
+    return jsonify({"deleted": True})
+
+
+@app.route("/info")
+def info():
+    return jsonify({
+        "public": ai.public_mode(),
+        "trial_limit": TRIAL_MESSAGES,
+        "trial_left": trial_left(),
+        "own_keys": ai.has_own_keys(),
+        "mail_ready": features.mail_ready(),
+        "search_limit": SEARCH_LIMIT,
+    })
+
+
+# ======================================================================
+# 4. CHAT
+# ======================================================================
+
+def image_caption(brief):
+    text = "Here is your image."
+    if brief["understood"]:
+        text += " I went for: " + brief["understood"].rstrip(".") + "."
+    if brief["next"]:
+        left = len(brief["next"])
+        return text + f" I make one image at a time, so this is the first. {left} more to go: press the button for the next one."
+    return text + " Tell me what to change, and I'll fix it."
+
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    incoming = request.get_json(silent=True) or {}
-    message = incoming.get("message", "").strip()
-    history = incoming.get("history", [])
-
+    data = get_data()
+    message = str(data.get("message", "")).strip()[:MAX_MESSAGE_CHARS]
     if not message:
-        return jsonify({"error": "Empty message"}), 400
+        return jsonify({"error": "Please type a message."}), 400
+    blocked = use_trial()
+    if blocked:
+        return blocked
 
-    if not isinstance(history, list):
-        history = []
+    history = ai.clean_history(data.get("history"))
 
-    # Build the conversation: the last 20 earlier turns, then the new message
-    contents = []
-    for turn in history[-20:]:
-        text = str(turn.get("text", "")).strip()
-        if not text:
-            continue
-        role = "model" if turn.get("role") == "ai" else "user"
-        contents.append({"role": role, "parts": [{"text": text}]})
+    # Editing a photo: the attached one, or the photo Lucere edited just before
+    has_photo = isinstance(data.get("image"), dict) and data["image"].get("data")
+    photo_bytes = None
+    if has_photo:
+        try:
+            photo_bytes = base64.b64decode(str(data["image"]["data"]))
+        except ValueError:
+            return jsonify({"error": "That photo could not be read."}), 400
+    elif data.get("previous_image") and history and history[-1]["text"].startswith("Here is your edited photo"):
+        if features.is_change_request(message):
+            photo_bytes = earlier_image(data["previous_image"])
+    if photo_bytes and data.get("space") != "code" and features.wants_edit(message, has_photo):
+        typed = message.split("\n[The person shared a photo")[0]
+        edited = features.edit_photo(photo_bytes, features.edit_instruction(typed, history), data.get("mode") == "deep")
+        if edited:
+            return jsonify({"reply": "Here is your edited photo. Tell me what else to change.",
+                            "images": [features.save_image(edited)], "edited": True, "sources": [], "note": ""})
+        if not has_photo:
+            return jsonify({"error": "Could not edit the photo right now. Please try again."}), 502
+        print("Photo edit failed, describing the photo instead")
 
-    contents.append({"role": "user", "parts": [{"text": message}]})
+    # Asking for a picture? Make a real image instead of describing one.
+    # (Skipped when the brain already decided this message is just chat.)
+    if (data.get("space") != "code" and not has_photo and not data.get("decided")
+            and features.wants_image(message, history)):
+        if not ai.get_key("CLOUDFLARE_API_TOKEN"):
+            return needs_key("Cloudflare", "Making pictures")
+        picture, brief = features.make_picture(message, history, best=data.get("mode") == "deep")
+        if picture:
+            return jsonify({"reply": image_caption(brief), "images": [features.save_image(picture)],
+                            "image_prompt": brief["prompt"], "next_images": brief["next"], "sources": [], "note": ""})
+        print("Image request failed, answering in words instead")
 
-    reply, error = call_gemini(CHAT_MODEL, contents, CHAT_RULES)
-    if error:
-        return jsonify({"error": error}), 502
+    rules = ai.CODE_RULES if data.get("space") == "code" else ai.CHAT_RULES
+    if extra_rules(data):
+        rules = rules + " " + extra_rules(data)
 
-    return jsonify({"reply": reply})
+    # Web search: add the results to the message so the AI can use them
+    sources = []
+    note = ""
+    question = message
+    searched = []
+    if data.get("search") and not ai.get_key("TINYFISH_API_KEY"):
+        note = "Web search needs a free TinyFish key, so this answer is from the AI alone."
+    elif data.get("search"):
+        results, searched = features.smart_search(message, history, limited_search)
+        if results is None:
+            note = f"Web search limit reached ({SEARCH_LIMIT} every 2 hours), so this answer is from the AI alone."
+        elif results:
+            sources = results
+            message = message + "\n\n" + features.results_as_text(results)
+            rules = rules + " " + ai.SEARCH_RULES
+        else:
+            note = "Web search found nothing, so this answer is from the AI alone."
+
+    new_message = {"role": "user", "text": message}
+
+    image = data.get("image")
+    if isinstance(image, dict) and image.get("data"):
+        if image.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
+            return jsonify({"error": "Please use a JPG, PNG or WebP photo."}), 400
+        new_message["image"] = {"mime": image["mime"], "data": str(image["data"])}
+        reply = ai.ask_ai(ai.VISION_PLAN, history + [new_message], rules)
+    elif data.get("space") == "code":
+        reply = ai.ask_ai(ai.CODE_PLAN, history + [new_message], rules)
+    elif data.get("mode") == "deep":
+        reply = ai.ask_deep(history + [new_message], rules)
+    elif data.get("mode") == "fast":
+        reply = ai.ask_ai(ai.FAST_PLAN, history + [new_message], rules)
+    else:
+        reply = ai.ask_ai(ai.NORMAL_PLAN, history + [new_message], rules)
+
+    if not reply:
+        return busy_error()
+    return jsonify({"reply": reply, "sources": sources, "note": note, "searched": searched if sources else [],
+                    "suggest_search": suggest_search(question, reply, history, data)})
+
+
+@app.route("/route", methods=["POST"])
+def route():
+    """Before sending: decide what the person really wants (see brain.py)."""
+    data = get_data()
+    message = str(data.get("message", "")).strip()[:6000]
+    things = get_things(data)
+    if not message:
+        return jsonify(brain.answer("chat", ""))
+    if ai.public_mode() and not ai.has_own_keys() and (trial_left() or 0) <= 0:
+        return jsonify(brain.quick_decision(message, things) or brain.rules_only(message, things))
+    memory = data.get("memory") if isinstance(data.get("memory"), dict) else {}
+    return jsonify(brain.decide(message, ai.clean_history(data.get("history"), 8), things, str(memory.get("summary") or "")))
+
+
+@app.route("/remember", methods=["POST"])
+def remember():
+    """After an answer: update the chat's summary and what Lucere knows about the person."""
+    data = get_data()
+    memory = data.get("memory") if isinstance(data.get("memory"), dict) else {}
+    summary = str(memory.get("summary") or "")[:2500]
+    facts = brain.clean_facts(memory.get("facts"))
+    messages = ai.clean_history(data.get("messages"), 30)
+    if not messages or (ai.public_mode() and not ai.has_own_keys()):
+        return jsonify({"updated": False})
+    result = brain.remember(summary, facts, messages, data.get("want_facts") is True)
+    return jsonify(dict(result, updated=True) if result else {"updated": False})
+
+
+@app.route("/transcribe", methods=["POST"])
+def transcribe():
+    """Voice typing: turn a short recording into text with Groq's Whisper model."""
+    api_key = ai.get_key("GROQ_API_KEY")
+    if not api_key:
+        return needs_key("Groq", "Voice typing")
+    audio = request.get_data()
+    if len(audio) < 1000:
+        return jsonify({"error": "I did not hear anything. Try again."}), 400
+    kind = (request.content_type or "").split(";")[0]
+    ending = {"audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav"}.get(kind, "webm")
+    try:
+        response = requests.post(
+            "https://api.groq.com/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {api_key}"},
+            files={"file": (f"voice.{ending}", audio, kind or "audio/webm")},
+            data={"model": "whisper-large-v3-turbo"},
+            timeout=45)
+        response.raise_for_status()
+        text = str(response.json().get("text", "")).strip()
+    except (requests.RequestException, ValueError):
+        return busy_error()
+    if not text:
+        return jsonify({"error": "I did not hear anything. Try again."}), 400
+    return jsonify({"text": text})
+
 
 @app.route("/title", methods=["POST"])
-def chat_title():
-    incoming = request.get_json(silent=True) or {}
-    message = incoming.get("message", "").strip()
+def make_title():
+    text = str(get_data().get("message", "")).strip()
+    if not text:
+        return jsonify({"title": "New chat"})
+    if ai.public_mode() and not ai.has_own_keys():
+        return jsonify({"title": " ".join(text.split()[:6])[:50]})   # save free tries: simple title
+    prompt = ("Give a short title of 3 to 5 words for a chat that starts with this message. "
+              "Reply with the title only.\n\n" + text[:500])
+    title = ai.ask_ai(ai.TITLE_PLAN, ai.one_message(prompt))
+    if not title:
+        return jsonify({"title": " ".join(text.split()[:6])[:50] or "New chat"})
+    title = title.split("\n")[0].strip().strip('"').strip("'").strip("*").rstrip(".")
+    return jsonify({"title": title[:50] or "New chat"})
 
-    if not message:
-        return jsonify({"error": "Empty message"}), 400
 
-    prompt = (
-        "Write a short title of three to five words for a chat that starts "
-        "with this message. Reply with the title only, with no quotes and "
-        "no full stop.\n\nMessage: " + message
-    )
-    contents = [{"role": "user", "parts": [{"text": prompt}]}]
+# ======================================================================
+# 5. STUDY TOOLS AND DOCUMENTS
+# ======================================================================
 
-    text, error = call_gemini(TITLE_MODEL, contents)
+@app.route("/study", methods=["POST"])
+def study():
+    data = get_data()
+    action = data.get("action")
+    topic = str(data.get("topic", "")).strip()
+    notes = str(data.get("source", "")).strip()
+    if not topic and not notes:
+        return jsonify({"error": "Please give a topic, or paste or attach your notes."}), 400
+    if action not in ("notes", "summary", "flashcards", "quiz"):
+        return jsonify({"error": "Unknown study tool."}), 400
+    blocked = use_trial()
+    if blocked:
+        return blocked
+
+    title = study_title(data.get("title") or topic)
+    asked = asked_text(data)
+    previous = str(data.get("previous") or "")    # the old version, for "harder" or "10 more"
+    change = str(data.get("change") or "")
+    wish = change or str(data.get("request") or "") or topic
+    if action == "notes":
+        body = features.write_notes(topic, notes, asked)
+        return jsonify({"title": title_from(body, title), "body": body}) if body else busy_error()
+    if action == "summary":
+        body = features.write_summary(topic, notes, asked)
+        return jsonify({"title": "Summary: " + title, "body": body}) if body else busy_error()
+    if action == "flashcards":
+        cards = features.make_flashcards(topic, notes, features.wanted_count(wish, 12), asked, previous, change)
+        return jsonify({"title": title, "cards": cards}) if cards else busy_error()
+    questions = features.make_quiz(topic, notes, features.wanted_count(wish, 8), asked, previous, change)
+    return jsonify({"title": title, "questions": questions}) if questions else busy_error()
+
+
+@app.route("/document", methods=["POST"])
+def document():
+    data = get_data()
+    kind = "slides" if data.get("kind") == "slides" else "report"
+    topic = str(data.get("topic", "")).strip()
+    notes = str(data.get("source", "")).strip()
+    if not topic and not notes:
+        return jsonify({"error": "Please say what it should be about."}), 400
+    blocked = use_trial()
+    if blocked:
+        return blocked
+    body = features.write_document(kind, topic, notes, asked_text(data) + project_rules(data) + "\n")
+    if not body:
+        return busy_error()
+    return jsonify({"title": title_from(body, study_title(topic)), "body": body})
+
+
+@app.route("/revise", methods=["POST"])
+def revise():
+    data = get_data()
+    body = str(data.get("body", ""))
+    change = str(data.get("change", "")).strip()
+    if not body.strip() or not change:
+        return jsonify({"error": "Say what you want to change."}), 400
+    blocked = use_trial()
+    if blocked:
+        return blocked
+    new_body = features.revise_document(body, change)
+    if not new_body:
+        return busy_error()
+    return jsonify({"body": new_body})
+
+
+@app.route("/slides-preview", methods=["POST"])
+def slides_preview():
+    """The same slide plan the PowerPoint file uses, so the preview matches the download."""
+    data = get_data()
+    title = str(data.get("title", "Presentation"))[:120]
+    body = str(data.get("body", ""))[:MAX_EXPORT_CHARS]
+    return jsonify({"title": title, "slides": exports.slide_sections(title, body)})
+
+
+# ======================================================================
+# 6. IMAGES
+# ======================================================================
+
+@app.route("/image", methods=["POST"])
+def image():
+    data = get_data()
+    prompt = str(data.get("prompt", "")).strip()[:2000]
+    if not prompt:
+        return jsonify({"error": "Please describe the image you want."}), 400
+    blocked = use_trial()
+    if blocked:
+        return blocked
+    if not ai.get_key("CLOUDFLARE_API_TOKEN"):
+        return needs_key("Cloudflare", "Making pictures")
+    clean_old_files()
+    picture, brief = features.make_picture(
+        prompt, ai.clean_history(data.get("history"), 8), previous=earlier_image(data.get("previous_image")),
+        earlier=str(data.get("previous_prompt") or ""), best=data.get("mode") == "deep", about=str(data.get("about") or ""))
+    if isinstance(data.get("next"), list):       # the person pressed "next": keep the rest of the list they had
+        brief["next"] = [str(item)[:300] for item in data["next"]][:5]
+    if not picture:
+        return jsonify({"error": "Could not create the image right now. Please try again."}), 502
+    return jsonify({"url": features.save_image(picture), "prompt": prompt, "image_prompt": brief["prompt"],
+                    "caption": image_caption(brief), "next_images": brief["next"]})
+
+
+@app.route("/remove-background", methods=["POST"])
+def remove_background():
+    photo = get_data().get("image")
+    if not isinstance(photo, dict) or not photo.get("data"):
+        return jsonify({"error": "Please add a photo first."}), 400
+    blocked = use_trial()
+    if blocked:
+        return blocked
+    try:
+        picture = base64.b64decode(str(photo["data"]))
+    except ValueError:
+        return jsonify({"error": "That photo could not be read."}), 400
+    result, error = features.remove_background(picture)
     if error:
-        return jsonify({"error": error}), 502
+        return jsonify({"error": error}), 400
+    return jsonify({"url": features.save_image(result, "png")})
 
-    # Tidy the answer: remove stray quotes and full stops, and keep it short
-    clean = text.strip().strip('"').strip("'").rstrip(".")
-    if len(clean) > 50:
-        clean = clean[:50]
 
-    return jsonify({"title": clean})
+# ======================================================================
+# 7. AGENT
+# ======================================================================
+
+@app.route("/agent", methods=["POST"])
+def run_agent():
+    data = get_data()
+    task = str(data.get("task", "")).strip()[:MAX_MESSAGE_CHARS]
+    if not task:
+        return jsonify({"error": "Tell the agent what to do."}), 400
+    blocked = use_trial()
+    if blocked:
+        return blocked
+
+    history = ai.clean_history(data.get("history"), 12)
+    rules = extra_rules(data)
+    user, keys, no_key = g.user, g.user_keys, getattr(g, "no_key_mode", False)
+    hooks = {"search": limited_search, "save_file": save_text_file, "export": export_file}
+
+    def events():
+        """Send what the agent does, one JSON line at a time, while it works."""
+        g.user, g.user_keys, g.no_key_mode = user, keys, no_key
+        work = agent.run_agent(task, history, rules, hooks)
+        try:
+            while True:
+                try:
+                    event = next(work)
+                except StopIteration as finished:
+                    reply, outputs = finished.value
+                    break
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except Exception as error:   # the stream already started, so report the problem inside it
+            print(f"Agent failed: {error!r}")
+            reply, outputs = None, {}
+        if reply is None:
+            yield json.dumps({"type": "error", "error": "The agent's models are busy right now. Please try again in a moment."}) + "\n"
+        else:
+            yield json.dumps({"type": "done", "reply": reply, "outputs": outputs,
+                              "no_key": bool(getattr(g, "no_key_answer", False))}, ensure_ascii=False) + "\n"
+
+    return Response(stream_with_context(events()), mimetype="application/x-ndjson",
+                    headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+# ======================================================================
+# 8. EMAIL - only on your own computer, never online
+# ======================================================================
+
+@app.route("/email/draft", methods=["POST"])
+def email_draft():
+    data = get_data()
+    kind = data.get("kind", "new")
+    received = str(data.get("email", "")).strip()
+    wish = str(data.get("wish", "")).strip()[:3000]
+    if kind == "reply" and not received:
+        return jsonify({"error": "Please paste or open the email you want to reply to."}), 400
+    if kind != "reply" and not wish:
+        return jsonify({"error": "Please say what the email is about."}), 400
+    blocked = use_trial()
+    if blocked:
+        return blocked
+    subject, body = features.draft_email(kind, received, wish, data.get("tone", "friendly"))
+    if body is None:
+        return busy_error()
+    return jsonify({"subject": subject, "body": body})
+
+
+@app.route("/email/compose", methods=["POST"])
+def email_compose():
+    """From a chat message like 'email Vijesh saying I'll be late': find the address and write a draft."""
+    data = get_data()
+    to = str(data.get("to", "")).strip()[:120]
+    about = str(data.get("about", "")).strip()[:3000]
+    contacts = data.get("contacts") if isinstance(data.get("contacts"), dict) else {}
+
+    address = to if "@" in to else ""
+    if not address and to:
+        for name, known in contacts.items():
+            if isinstance(known, str) and to.lower() in str(name).lower():
+                address = known
+                break
+    if not address and to:
+        address = features.find_contact(to)
+
+    result = {"to_name": to, "to": address, "subject": "", "body": "", "needs_details": not about,
+              "mail_ready": features.mail_ready()}
+    if about:
+        blocked = use_trial()
+        if blocked:
+            return blocked
+        wish = about + (" (The email is to " + to + ".)" if to else "")
+        subject, body = features.draft_email("new", "", wish, data.get("tone", "friendly"))
+        if body is None:
+            return busy_error()
+        result["subject"] = subject
+        result["body"] = body
+    return jsonify(result)
+
+
+@app.route("/email/list")
+def email_list():
+    emails, error = features.list_emails(limit=20, unread_only=request.args.get("unread") == "1")
+    if error:
+        return jsonify({"error": error}), 400
+    return jsonify({"emails": emails})
+
+
+@app.route("/email/read/<uid>")
+def email_read(uid):
+    found, error = features.read_email(uid)
+    if error:
+        return jsonify({"error": error}), 400
+    return jsonify(found)
+
+
+@app.route("/email/send", methods=["POST"])
+def email_send():
+    data = get_data()
+    if data.get("approved") is not True:
+        return jsonify({"error": "Sending needs your approval."}), 400
+    body = str(data.get("body", ""))
+    if not body.strip():
+        return jsonify({"error": "The message is empty."}), 400
+    error = features.send_email(str(data.get("to", "")), str(data.get("subject", "")),
+                                body[:50000], str(data.get("reply_to_id", ""))[:300])
+    if error:
+        return jsonify({"error": error}), 400
+    print(f"Email sent to {data.get('to')} after approval")
+    return jsonify({"sent": True})
+
+
+# ======================================================================
+# 9. FILES - reading uploads, making downloads
+# ======================================================================
+
+@app.route("/read-file", methods=["POST"])
+def read_file():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"error": "No file was chosen."}), 400
+    try:
+        text = exports.read_upload(file)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    except Exception as error:
+        print(f"Could not read file: {error}")
+        return jsonify({"error": "Could not read that file."}), 400
+
+    text = text.strip()
+    if not text:
+        return jsonify({"error": "No text found in that file. Scanned PDFs are not supported yet."}), 400
+    return jsonify({"name": file.filename, "text": text[:features.MAX_SOURCE_CHARS],
+                    "cut": len(text) > features.MAX_SOURCE_CHARS})
+
+
+@app.errorhandler(413)
+def file_too_big(error):
+    return jsonify({"error": "That file is too big. The limit is 12 MB."}), 413
+
+
+def table_rows(data):
+    """Flashcards or quiz questions as table rows for Excel."""
+    cards = data.get("cards")
+    questions = data.get("questions")
+    rows = []
+    if isinstance(cards, list) and cards:
+        rows.append(["Front", "Back"])
+        for card in cards:
+            if isinstance(card, dict):
+                rows.append([str(card.get("front", "")), str(card.get("back", ""))])
+    elif isinstance(questions, list) and questions:
+        rows.append(["Question", "A", "B", "C", "D", "Answer", "Why"])
+        for q in questions:
+            if isinstance(q, dict) and isinstance(q.get("options"), list) and len(q["options"]) == 4:
+                answer = q.get("answer", 0)
+                letter = "ABCD"[answer] if isinstance(answer, int) and 0 <= answer <= 3 else ""
+                rows.append([str(q.get("question", ""))] + [str(o) for o in q["options"]]
+                            + [letter, str(q.get("explain", ""))])
+    return rows or None
+
+
+def export_file(title, body, fmt, rows=None):
+    """Build a real file. Returns {name, url}, or None if it failed."""
+    clean_old_files()
+    title, body = exports.clean_text(title), exports.clean_text(body)
+    file_name = f"{uuid.uuid4().hex}.{fmt}"
+    path = os.path.join(EXPORT_DIR, file_name)
+    try:
+        if fmt == "docx":
+            exports.make_word(title, body, path)
+        elif fmt == "pdf":
+            exports.make_pdf(title, body, path)
+        elif fmt == "xlsx":
+            exports.make_excel(title, body, path, rows)
+        else:
+            exports.make_slides(title, body, path)
+    except Exception as error:
+        print(f"Export failed: {error}")
+        return None
+    nice = f"{safe_name(title)}.{fmt}"
+    return {"name": nice, "url": f"/download/{file_name}?name={quote(nice)}"}
+
+
+@app.route("/export", methods=["POST"])
+def export():
+    data = get_data()
+    fmt = str(data.get("format", "")).lower()
+    title = exports.clean_text(str(data.get("title", ""))).strip()[:120] or "Document"
+    body = exports.clean_text(str(data.get("body", "")))
+
+    if fmt not in ("docx", "pdf", "xlsx", "pptx"):
+        return jsonify({"error": "Format must be docx, pdf, xlsx or pptx."}), 400
+    if not body.strip():
+        return jsonify({"error": "Nothing to save."}), 400
+    if len(body) > MAX_EXPORT_CHARS:
+        return jsonify({"error": "This document is too long."}), 400
+
+    file = export_file(title, body, fmt, table_rows(data))
+    if not file:
+        return jsonify({"error": "Could not build the file."}), 500
+    return jsonify({"url": file["url"], "filename": file["name"]})
+
+
+@app.route("/download/<file_name>")
+def download(file_name):
+    nice = safe_name(request.args.get("name", "Document"))
+    return send_from_directory(EXPORT_DIR, file_name, as_attachment=True, download_name=nice)
+
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5001)
+    # Debug mode is only for your own computer. Online, Lucere runs with gunicorn instead.
+    debug = os.getenv("LUCERE_DEBUG", "1") == "1" and not ai.public_mode()
+    app.run(debug=debug, port=int(os.getenv("PORT", "5001")))

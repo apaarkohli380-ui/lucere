@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ "Privacy" if page == "privacy" else "Terms" }} · Lucere</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("lucere-theme");
+        if (!t) { t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = "light"; }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+</head>
+<body class="site">
+  <header class="site-nav slim">
+    <a class="brand" href="/">
+      <img src="{{ url_for('static', filename='lucere-icon-brand.svg') }}" alt="" onerror="this.style.display='none'">
+      <span>Lucere</span>
+    </a>
+    <a class="link-btn" href="/">Home</a>
+  </header>
+  <main class="legal">
+  {% if page == "privacy" %}
+    <h1>Privacy</h1>
+    <p>Last updated 22 December 2026.</p>
+
+    <h2>What Lucere keeps</h2>
+    <p>Your email, your name if you give it, a scrambled version of your password, your AI keys (encrypted), and your chats, projects, Library and memory notes. If you use Google to sign in, Lucere gets your email and name from Google.</p>
+    <p>Lucere also counts visits by internet address for a short time, to stop robots and password guessing.</p>
+
+    <h2>Who else sees what you type</h2>
+    <p>To answer you, Lucere sends your messages, photos and recordings to AI and search services: Groq, Google, Cloudflare, OVHcloud and TinyFish. Which ones depends on what you connected and what you asked for. Each has its own privacy rules.</p>
+    <p><strong>Free AI plans may use what you type to improve their AI, and people may read some of it.</strong> Google says this about its free plan. So never type passwords, ID numbers, health details or anything private.</p>
+
+    <h2>What Lucere does not do</h2>
+    <p>Lucere does not sell your data and does not show adverts. It uses one cookie, to keep you logged in.</p>
+
+    <h2>Deleting your data</h2>
+    <p>Open Settings to delete one memory, all your chats, or your whole account with its keys. Deleting an account removes it straight away. What the AI services already received follows their own rules.</p>
+  {% else %}
+    <h1>Terms</h1>
+    <p>Last updated 22 December 2026.</p>
+
+    <h2>Using Lucere</h2>
+    <p>Use it lawfully and kindly. Do not use it to hurt, cheat, spy on or pretend to be other people, to make harmful or sexual content, or to attack or overload Lucere or any other service.</p>
+
+    <h2>Age</h2>
+    <p>If you are under 18, use Lucere only with a parent or guardian's permission. Some AI services have their own age rules. Google says you must be 18 or over to use its key.</p>
+
+    <h2>Your keys</h2>
+    <p>The keys you connect belong to you, and you must follow the rules of the services they come from. Lucere works with free plans, but limits and prices are set by those companies and can change.</p>
+
+    <h2>Answers can be wrong</h2>
+    <p>AI makes mistakes. Check anything important. Lucere is not a doctor, lawyer, financial adviser or teacher. If you use it for school, follow your school's rules about AI.</p>
+
+    <h2>What you make</h2>
+    <p>What you write and make with Lucere is yours to use, as far as the AI services' rules and the law allow.</p>
+
+    <h2>No promises</h2>
+    <p>Lucere is free and comes as it is. It may be slow, change, or stop. Accounts that break these terms can be closed.</p>
+  {% endif %}
+
+    <h2>Contact</h2>
+    {% if contact %}<p>Questions? Email <a href="mailto:{{ contact }}">{{ contact }}</a>.</p>
+    {% else %}<p>A contact address will be added here before launch.</p>{% endif %}
+  </main>
+  <footer class="site-foot"><span>Lucere</span><span class="foot-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></span></footer>
+</body>
+</html>

@@ -1,0 +1,65 @@
+/* Lucere - the "Impress me" screen */
+.imp { --sky: #1a1714; --glow: #ff6b4f; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow-y: auto;
+  background: var(--sky); color: #fff; font-family: var(--sans); }
+.imp::backdrop { background: #000; }
+.imp h2, .imp h3, .imp p { margin: 0; color: inherit; }
+.imp button, .imp a { font: inherit; cursor: pointer; }
+.imp :focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+.imp-close { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 16px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 26px !important; line-height: 1; }
+
+.imp-ask, .imp-wait { min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 70px 20px 40px; text-align: center; }
+.imp-ask h2, .imp-big { font-family: var(--serif); font-weight: 400; font-size: clamp(46px, 9vw, 104px); line-height: 1; overflow-wrap: anywhere; }
+.imp-sub { font-size: 18px; line-height: 1.45; opacity: .88; }
+.imp-form { display: flex; gap: 10px; width: min(520px, 100%); margin-top: 12px; }
+.imp-word { flex: 1; min-width: 0; padding: 15px 20px; border-radius: 999px; border: 2px solid rgba(255,255,255,.4); background: rgba(255,255,255,.08); color: #fff; font: 500 18px var(--sans); }
+.imp-word::placeholder { color: rgba(255,255,255,.65); }
+.imp-go { display: inline-block; border: 0; border-radius: 999px; padding: 14px 26px; background: #fff; color: #1a1714 !important; font-weight: 600 !important; text-decoration: none; }
+.imp-go:disabled { opacity: .7; }
+.imp-chips, .imp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.imp-chip { border: 1px solid rgba(255,255,255,.4); border-radius: 999px; padding: 10px 18px; background: rgba(0,0,0,.28); color: #fff; }
+.imp-chip:hover, .imp-chip.strong { background: rgba(255,255,255,.18); }
+.imp-clock { font-variant-numeric: tabular-nums; font-weight: 600; }
+.imp-big { animation: imp-breathe 1.6s ease-in-out infinite; }
+@keyframes imp-breathe { 50% { transform: scale(1.04); } }
+
+.imp-show { max-width: 1240px; margin: 0 auto; padding: 26px 20px 44px; display: flex; flex-direction: column; gap: 20px; }
+.imp-head { padding-right: 56px; }
+.imp-head h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 6vw, 72px); line-height: 1; }
+.imp-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+.imp-tile { min-width: 0; border-radius: 20px; background: rgba(0,0,0,.42); padding: 18px; display: flex; flex-direction: column; gap: 12px; animation: imp-rise .5s both; }
+@keyframes imp-rise { from { opacity: 0; transform: translateY(26px); } }
+.imp-tile h3 { font-size: 21px; line-height: 1.25; }
+.imp-bar { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.imp-bar > strong { font-size: 18px; }
+.imp-score { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre; }
+.imp-count { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.imp-bar .imp-chip { margin-left: auto; }
+.imp-round { width: 40px; height: 40px; border: 1px solid rgba(255,255,255,.4); border-radius: 50%; background: transparent; color: #fff; }
+.imp-stage { position: relative; height: clamp(250px, 42vh, 400px); border-radius: 14px; overflow: hidden; border: 2px solid var(--glow);
+  background: linear-gradient(var(--sky) 45%, color-mix(in srgb, var(--sky) 55%, var(--glow))); }
+.imp-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.imp-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 0; border-radius: 999px; padding: 14px 26px; background: #fff; color: #1a1714; font-weight: 600 !important; white-space: nowrap; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+.imp-play[hidden] { display: none; }
+.imp-how, .imp-why { font-size: 15px; opacity: .9; }
+.imp-slide { flex: 1; min-height: 230px; border-radius: 14px; padding: 26px; background: #fbf8f2; color: #1e1a16; border-left: 10px solid var(--glow); }
+.imp-slide h3 { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.1; }
+.imp-slide ul { margin: 16px 0 0; padding-left: 20px; font-size: 17px; line-height: 1.45; }
+.imp-slide li { margin: 8px 0; }
+.imp-tag { font-size: 14px; opacity: .8; }
+.imp-options { display: grid; gap: 8px; }
+.imp-option { text-align: left; border: 1px solid rgba(255,255,255,.35); border-radius: 12px; padding: 11px 14px; background: transparent; color: #fff; }
+.imp-option:not(:disabled):hover { background: rgba(255,255,255,.14); }
+.imp-option.right { background: #1f7a43; border-color: #1f7a43; }
+.imp-option.wrong { background: #a5322a; border-color: #a5322a; }
+.imp-quiz .imp-chip { align-self: flex-start; }
+.imp-picture { padding: 0; overflow: hidden; min-height: 280px; justify-content: center; align-items: center; }
+.imp-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.imp-painting { padding: 24px; text-align: center; opacity: .85; }
+@media (max-width: 800px) { .imp-grid { grid-template-columns: 1fr; } .imp-slide h3 { font-size: 28px; } }
+@media (prefers-reduced-motion: reduce) { .imp-tile, .imp-big { animation: none; } }
+.no-picture .imp-quiz { grid-column: 1 / -1; }
+.no-picture .imp-options { grid-template-columns: 1fr 1fr; }
+.imp-foot { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 0 0; text-align: center; }
+.imp-foot h3 { font-family: var(--serif); font-weight: 400; font-size: 34px; }
+.imp-foot .imp-form { margin: 0; }
+@media (max-width: 800px) { .no-picture .imp-options { grid-template-columns: 1fr; } }

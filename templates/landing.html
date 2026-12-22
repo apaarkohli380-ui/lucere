@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lucere · Your free AI for everything</title>
+  <meta name="description" content="Lucere is a free AI helper for chat, studies, code, images, documents and tasks. Bring your own free keys and use the best free AI models.">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("lucere-theme");
+        if (!t) { t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = "light"; }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='impress.css') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <script defer src="{{ url_for('static', filename='theme.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='impress.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='home.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='katex/katex.min.css') }}">
+  <script defer src="{{ url_for('static', filename='katex/katex.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='katex/contrib/auto-render.min.js') }}"></script>
+</head>
+<body class="site">
+
+  <header class="site-nav">
+    <a class="brand" href="/">
+      <img src="{{ url_for('static', filename='lucere-icon-brand.svg') }}" alt="" onerror="this.style.display='none'">
+      <span>Lucere</span>
+    </a>
+    <nav>
+      <a href="#students">For students</a>
+      <a href="#features">What it does</a>
+      <a href="#compare">Compare</a>
+      <a href="#free">How it's free</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      </button>
+      <a class="link-btn" href="/login">Log in</a>
+      <a class="btn-primary" href="/signup">Get started</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero: the big numbers -->
+    <section class="hero-site">
+      <p class="one-ai">1 single AI for all your tasks</p>
+      <ul class="everything">
+        <li>Chat</li><li>Pictures</li><li>Slides</li><li>Documents</li><li>Homework</li><li>Quizzes</li><li>Code</li><li>Web search</li><li>Voice</li><li>Agent</li>
+      </ul>
+      <p class="mega-label">Every year, free:</p>
+      <h1 class="mega"><span class="countup" data-to="18">18</span> BILLION</h1>
+      <p class="mega-sub">AI tokens.<sup>*</sup> <em>That's a whole lot of homework help.</em></p>
+
+      <div class="stat-row">
+        <div class="stat"><strong><span class="countup" data-to="2800" data-comma>2,800</span>+</strong><span>AI images a month<sup>*</sup></span></div>
+        <div class="stat"><strong><span class="countup" data-to="360000" data-comma>360,000</span></strong><span>web searches a month<sup>*</sup></span></div>
+        <div class="stat"><strong>10+</strong><span>AI models in one chat</span></div>
+        <div class="stat"><strong>AED 0</strong><span>No card needed</span></div>
+      </div>
+
+      <div class="never">
+        <p class="never-big">NEVER RUN OUT OF CREDITS!</p>
+        <p class="never-sub">When one AI reaches its daily limit, Lucere switches to the next one by itself. Groq, Google, Cloudflare and more: 10+ models in one chat, so you keep going.</p>
+      </div>
+
+      <p class="lead">Chat, study, code, make images and slides, edit photos, and hand off whole tasks to an agent. Lucere picks the best free AI for every job.</p>
+      <div class="hero-actions">
+        <a class="btn-primary big" href="/signup">Create your free account</a>
+        {% if google %}<a class="google-btn big" href="/auth/google">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Continue with Google
+      </a>{% else %}<a class="link-btn big" href="/login">I already have one</a>{% endif %}
+      </div>
+
+      <!-- Try it now: a real chat, a few free messages -->
+      <div class="demo" id="demo">
+        <div class="demo-head">
+          <span class="demo-dot"></span>
+          <strong>Try Lucere now</strong>
+          <span class="demo-left" id="demo-left">{{ demo_left }} of {{ demo_total }} free messages left</span>
+        </div>
+        <div class="demo-thread" id="demo-thread" aria-live="polite">
+          <div class="demo-msg ai">Hi! I'm Lucere. Ask me anything: homework, a tricky idea, a plan for your project. No account needed for your first {{ demo_total }} messages.</div>
+        </div>
+        <div class="demo-chips" id="demo-chips">
+          <button type="button">Explain photosynthesis simply</button>
+          <button type="button">Give me 3 tips to revise for exams</button>
+          <button type="button">What is 3/4 + 2/3? Show the steps</button>
+          <button type="button" data-search="1">What's the weather in Dubai this week?</button>
+          <button type="button">Draw a cosy study desk at sunset</button>
+        </div>
+        <div class="demo-controls" id="demo-controls" {% if demo_left == 0 %}hidden{% endif %}>
+          <div class="demo-modes" role="radiogroup" aria-label="Answer mode">
+            <button type="button" data-mode="fast" role="radio" aria-checked="false" title="Quick answers">⚡ Fast</button>
+            <button type="button" data-mode="normal" role="radio" aria-checked="true" class="on" title="Best for most things">Normal</button>
+            <button type="button" data-mode="deep" role="radio" aria-checked="false" title="Thinks harder and double-checks">🧠 Deep</button>
+          </div>
+          <button type="button" class="demo-search" id="demo-search" aria-pressed="false" title="Search the web for up-to-date answers">🌐 Search the web</button>
+          <span class="demo-tip">Try: "draw a cat astronaut"</span>
+        </div>
+        <form class="demo-box" id="demo-form" {% if demo_left == 0 %}hidden{% endif %}>
+          <input id="demo-input" maxlength="1000" autocomplete="off" placeholder="Ask anything…" aria-label="Your message">
+          <button class="demo-send" type="submit" aria-label="Send">↑</button>
+        </form>
+        <div class="demo-end" id="demo-end" {% if demo_left != 0 %}hidden{% endif %}>
+          <p><strong>Enjoying it?</strong> Create a free account to keep chatting, plus slides, images, quizzes, code and more.</p>
+          <div class="hero-actions">
+            <a class="btn-primary" href="/signup">Create your free account</a>
+            {% if google %}<a class="google-btn" href="/auth/google">Continue with Google</a>{% else %}<a class="link-btn" href="/login">Log in</a>{% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- For students -->
+    <section class="section students" id="students">
+      <p class="eyebrow">For students</p>
+      <h2>Your study buddy that <em>never</em> runs out.</h2>
+      <p class="section-lead">From tonight's homework to olympiads and board exams. Lucere explains, quizzes you, and turns your notes into revision in seconds.</p>
+      <div class="study-grid">
+        <div class="study-list">
+          <div class="study-item"><span>📝</span><div><h3>Exam-ready notes</h3><p>Clear definitions first, then the "why" and "how" behind them. Ready to write straight into your exam.</p></div></div>
+          <div class="study-item"><span>🃏</span><div><h3>Flashcards in one tap</h3><p>Paste your notes or upload a PDF from class. Lucere makes cards you can flip and revise.</p></div></div>
+          <div class="study-item"><span>✅</span><div><h3>Quizzes that get harder</h3><p>Get a score, see why each answer is right, then say "harder" and keep going.</p></div></div>
+          <div class="study-item"><span>➗</span><div><h3>Maths written properly</h3><p>Fractions, powers and equations shown like your textbook, worked out step by step.</p></div></div>
+          <div class="study-item"><span>💻</span><div><h3>Learn to code</h3><p>Python, JavaScript and websites that run right on the page, so you see what your code does.</p></div></div>
+          <div class="study-item"><span>🏆</span><div><h3>Olympiads, projects and presentations</h3><p>Practice for competitions, research for projects, and slides that look good, ready for class.</p></div></div>
+        </div>
+        <div class="study-demo">
+          <div class="subjects" id="subjects" role="group" aria-label="Pick a subject"></div>
+          <div class="play-card">
+            <p class="try-it">Try it out! <svg viewBox="0 0 70 58" aria-hidden="true"><path d="M6 8c30-6 50 8 48 40"/><path d="M43 37l11 13 11-14"/></svg></p>
+            <div class="play-top"><span class="flash-tag">Flashcards</span><span class="play-count" id="fc-count">1 of 3</span></div>
+            <button type="button" class="flip" id="fc-card">
+              <span class="flip-in">
+                <span class="face front"><span class="flash-q" id="fc-front"></span><span class="play-hint">Tap to flip</span></span>
+                <span class="face back"><span class="flash-q" id="fc-back"></span><span class="play-hint">Did you know it?</span></span>
+              </span>
+            </button>
+            <div class="play-row" id="fc-row"></div>
+          </div>
+          <div class="play-card">
+            <p class="try-it">This one too! <svg viewBox="0 0 70 58" aria-hidden="true"><path d="M6 8c30-6 50 8 48 40"/><path d="M43 37l11 13 11-14"/></svg></p>
+            <div class="play-top"><span class="flash-tag">Quick quiz</span><span class="play-count" id="qz-count">1 of 3</span></div>
+            <div id="qz-body" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+      <p class="study-more">Want these for your own subject? <a href="/signup">Make them from your notes, free</a></p>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <h2>And everything else, in one place</h2>
+      <p class="section-lead">Just type what you want. Lucere works out whether to answer, search, make something, or plan the steps.</p>
+      <div class="feature-grid">
+        <article class="feature">
+          <span class="f-icon">💬</span>
+          <h3>Chat, three ways</h3>
+          <p>Fast for quick questions, Normal for most things, and Deep, which thinks harder and double-checks its answer.</p>
+        </article>
+        <article class="feature">
+          <span class="f-icon">🌐</span>
+          <h3>Up-to-date answers</h3>
+          <p>Turn on Search for today's news, prices and facts, with numbered sources you can open.</p>
+        </article>
+        <article class="feature">
+          <span class="f-icon">🎓</span>
+          <h3>Study space</h3>
+          <p>Exam-ready notes, flashcards you can flip, and quizzes with scores, from a topic or your own notes and PDFs.</p>
+        </article>
+        <article class="feature">
+          <span class="f-icon">&lt;/&gt;</span>
+          <h3>A dedicated code space</h3>
+          <p>Ask for a game, app or website and it runs beside your chat. Change the code yourself and see it update. Python and JavaScript too.</p>
+        </article>
+        <article class="feature">
+          <span class="f-icon">🖼️</span>
+          <h3>Images and photo edits</h3>
+          <p>Create pictures from a description, or change a photo: new background, new style, remove things.</p>
+        </article>
+        <article class="feature">
+          <span class="f-icon">📄</span>
+          <h3>Slides and documents</h3>
+          <p>Well-designed slides and reports you can preview, change with one sentence, and download as PowerPoint, Word, PDF or Excel.</p>
+        </article>
+        <article class="feature">
+          <span class="f-icon">✨</span>
+          <h3>An agent for whole tasks</h3>
+          <p>"Research this and make me slides." The agent plans the steps, uses its tools, and shows you what it did.</p>
+        </article>
+        <article class="feature">
+          <span class="f-icon">🎙️</span>
+          <h3>Talk instead of typing</h3>
+          <p>Tap the mic and say it. Lucere writes it down, ready to send. Works on laptop, iPad and phone.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Compare -->
+    <section class="section" id="compare">
+      <h2>AED 0. Against $20 a month.</h2>
+      <p class="pro-note"><strong>THESE ARE COMPARISONS WITH PRO MODELS, BY THE WAY.</strong> Not the free versions. The ones people pay for.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Comparison table">
+        <table class="compare">
+          <thead><tr><td></td><th scope="col" class="us">Lucere</th><th scope="col">ChatGPT Plus</th><th scope="col">Claude Pro</th><th scope="col">Google AI Pro</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Price</th><td class="us"><strong class="huge">AED 0</strong></td><td>$20 a month</td><td>$20 a month</td><td>$19.99 a month</td></tr>
+            <tr><th scope="row">After one year</th><td class="us yes"><strong>Still AED 0</strong></td><td class="no">About AED 880 spent</td><td class="no">About AED 880 spent</td><td class="no">About AED 880 spent</td></tr>
+            <tr><th scope="row">Free tokens a month</th><td class="us yes"><strong>Up to 1.5 billion*</strong></td><td class="no">No number published</td><td class="no">No number published</td><td class="no">No number published</td></tr>
+            <tr><th scope="row">AI from different companies</th><td class="us yes"><strong>OpenAI's open models, Google, NVIDIA, Kimi and more</strong></td><td class="no">Only OpenAI</td><td class="no">Only Claude</td><td class="no">Only Google</td></tr>
+            <tr><th scope="row">Hit a limit?</th><td class="us yes"><strong>Switches to another company's AI by itself</strong></td><td class="no">Basic chat goes on. Thinking, pictures and voice wait for a reset</td><td class="no">Wait for a reset, or pay extra</td><td class="no">Wait for a reset</td></tr>
+            <tr><th scope="row">Another company's AI checks the answer</th><td class="us yes"><strong>Yes, in Deep mode</strong></td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+            <tr><th scope="row">Makes pictures</th><td class="us yes"><strong>Yes, free</strong></td><td class="yes">Yes, in the paid plan</td><td class="no">No</td><td class="yes">Yes, in the paid plan</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">Checked 22 December 2026. US prices, before tax. Paid plans include each company's most powerful AI, which Lucere does not have. Lucere is not connected to OpenAI, Anthropic or Google.</p>
+      <p class="study-more"><a href="/signup">Start for AED 0</a></p>
+    </section>
+
+    <!-- How it's free -->
+    <section class="section free" id="free">
+      <h2>How is it free?</h2>
+      <p class="section-lead">The world's best AI companies give free keys to anyone. Lucere connects them all, picks the right one for each job, and switches to another if one is busy.</p>
+      <div class="numbers">
+        <div class="number"><strong>18B</strong><span>AI tokens a year*</span></div>
+        <div class="number"><strong>2,800+</strong><span>images a month*</span></div>
+        <div class="number"><strong>360K</strong><span>web searches a month*</span></div>
+        <div class="number"><strong>∞</strong><span>never run out: it switches AI for you</span></div>
+      </div>
+      <ol class="how">
+        <li><strong>Sign up</strong> with your email.</li>
+        <li><strong>Start right away, or add free keys for much more.</strong> Get free keys from Google, Groq and Cloudflare: about a minute each, once. Under 18? Google's key is for adults, so skip it and use the others.</li>
+        <li><strong>Start using Lucere.</strong> Your keys are locked away and used only for you.</li>
+      </ol>
+      <p class="small">*The most the free keys allow if used nonstop: about 1.5 billion tokens a month across Gemini, Groq and Cloudflare, and about 95 images a day from Cloudflare (Deep mode shares the same daily allowance). Web search is limited to what your free TinyFish key allows. Each company sets its own limits and can change them.</p>
+    </section>
+
+    <!-- Privacy -->
+    <section class="section" id="privacy">
+      <h2>Private by design</h2>
+      <div class="privacy-grid">
+        <p><strong>Your keys are locked.</strong> They are stored encrypted and used only to answer your own requests.</p>
+        <p><strong>Your chats are yours.</strong> Lucere does not sell your data. It goes only to the AI and search services that answer you.</p>
+        <p><strong>Leave any time.</strong> Delete your chats, your keys and your account yourself in Settings.</p>
+      </div>
+    </section>
+
+    <section class="cta" id="impress">
+      <h2>Still thinking? Give me one word.</h2>
+      <p class="section-lead">Lucere turns it into a game you can play, slides, a quiz and a picture.</p>
+      <form class="impress-box" data-impress-form>
+        <input maxlength="60" autocomplete="off" placeholder="Anything you love" aria-label="Your word">
+        <button class="btn-dark" type="submit">Impress me</button>
+      </form>
+      <div class="impress-words">
+        {% for word in ["Chocolate", "Football", "Dubai", "Dinosaurs", "Sharks", "Pizza", "Cricket", "Volcanoes"] %}<button type="button" data-impress-word="{{ word }}">{{ word }}</button>{% endfor %}
+      </div>
+      <div class="hero-actions"><a class="btn-primary big" href="/signup">Create your free account</a></div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <span>Lucere</span>
+    <span>Lucere can make mistakes, so check important answers.</span>
+    <span class="foot-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></span>
+  </footer>
+  <script>
+    // Count the big numbers up when the page opens
+    (function () {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      document.querySelectorAll(".countup").forEach(function (el) {
+        var to = Number(el.dataset.to), comma = el.hasAttribute("data-comma"), start = null;
+        function frame(t) {
+          if (!start) start = t;
+          var p = Math.min((t - start) / 1400, 1), eased = 1 - Math.pow(1 - p, 3);
+          var n = Math.round(to * eased);
+          el.textContent = comma ? n.toLocaleString("en-US") : n;
+          if (p < 1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      });
+    })();
+  </script>
+  <script>
+    // The homepage chat
+    (function () {
+      var thread = document.getElementById("demo-thread"), form = document.getElementById("demo-form"),
+          input = document.getElementById("demo-input"), left = document.getElementById("demo-left"),
+          chips = document.getElementById("demo-chips"), history = [], busy = false,
+          mode = "normal", search = false, searchBtn = document.getElementById("demo-search");
+      document.querySelectorAll(".demo-modes button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          mode = btn.dataset.mode;
+          document.querySelectorAll(".demo-modes button").forEach(function (b) {
+            b.classList.toggle("on", b === btn); b.setAttribute("aria-checked", b === btn ? "true" : "false");
+          });
+        });
+      });
+      function setSearch(on) { search = on; searchBtn.classList.toggle("on", on); searchBtn.setAttribute("aria-pressed", on ? "true" : "false"); }
+      searchBtn.addEventListener("click", function () { setSearch(!search); });
+      var total = {{ demo_total }};
+      if ({{ demo_left }} === 0) chips.hidden = true;
+
+      function escapeHtml(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+      // Maths: real formulas ($…$, $$…$$, \[…\]) are drawn by KaTeX; stray maths code is tidied
+      // Maths the AI wrote WITHOUT $ signs (like 0\ \text{m/s}^{2}) would show as code.
+      // Turn the common bits into normal symbols: m/s², ×, √, π, ½ …
+      var SUPERSCRIPT = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "n": "ⁿ" };
+      var SUBSCRIPT = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉" };
+      var MATH_WORDS = { times: "×", cdot: "·", div: "÷", pm: "±", le: "≤", leq: "≤", ge: "≥", geq: "≥", ne: "≠", neq: "≠",
+        approx: "≈", infty: "∞", pi: "π", theta: "θ", alpha: "α", beta: "β", gamma: "γ", Delta: "Δ", delta: "δ", lambda: "λ",
+        mu: "μ", sigma: "σ", omega: "ω", Omega: "Ω", circ: "°", degree: "°", rightarrow: "→", to: "→", quad: " ", qquad: " ",
+        cdots: "⋯", ldots: "…", dots: "…", left: "", right: "" };
+      function tidyBareMaths(line) {
+        if (line.indexOf("\\") === -1 && !/\^\{|\^[0-9n]/.test(line)) return line;
+        // Leave real maths ($…$ and \(…\)) for the maths drawer
+        return line.split(/(\$[^$\n]+\$|\\\([^\n]+?\\\)|`[^`\n]+`)/).map((part, i) => {
+          if (i % 2 === 1) return part;
+          let t = part;
+          for (let round = 0; round < 3; round++) {
+            t = t.replace(/\\(?:text|mathrm|mathbf|textbf|operatorname|mbox)\{([^{}]*)\}/g, "$1")
+              .replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (a.length > 1 ? "(" + a + ")" : a) + "/" + (b.length > 1 ? "(" + b + ")" : b))
+              .replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
+          }
+          t = t.replace(/\\([a-zA-Z]+)\b/g, (m, word) => (word in MATH_WORDS ? MATH_WORDS[word] : m))
+            .replace(/\\[ ,;:!]/g, " ")
+            .replace(/\^\{([0-9+\-n]+)\}|\^([0-9n])/g, (m, a, b) => (a || b).split("").map((c) => SUPERSCRIPT[c] || c).join(""))
+            .replace(/_\{([0-9]+)\}/g, (m, a) => a.split("").map((c) => SUBSCRIPT[c] || c).join(""));
+          return t;
+        }).join("");
+      }
+
+      function inline(t) {
+        t = escapeHtml(tidyBareMaths(t)).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        return t.replace(/(^|[^\w*$\\])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])/g, "$1<em>$2</em>");
+      }
+      function format(text) {
+        text = String(text).replace(/^```.*$/gm, "");
+        var parts = text.split(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\])/), html = "";
+        parts.forEach(function (part, i) {
+          if (i % 2 === 1) { html += '<div class="demo-math">' + escapeHtml(part.replace(/\s*\n\s*/g, " ")) + "</div>"; return; }
+          var inList = false;
+          part.split("\n").forEach(function (line) {
+            line = line.replace(/^#+\s*/, "");
+            var item = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+            if (item) { if (!inList) { html += "<ul>"; inList = true; } html += "<li>" + inline(item[1]) + "</li>"; return; }
+            if (inList) { html += "</ul>"; inList = false; }
+            if (line.trim()) html += "<p>" + inline(line) + "</p>";
+          });
+          if (inList) html += "</ul>";
+        });
+        return html;
+      }
+      function drawMaths(el) {
+        if (typeof window.renderMathInElement !== "function") return;
+        try {
+          window.renderMathInElement(el, { throwOnError: false, delimiters: [
+            { left: "$$", right: "$$", display: true }, { left: "\\[", right: "\\]", display: true },
+            { left: "$", right: "$", display: false }, { left: "\\(", right: "\\)", display: false } ] });
+        } catch (e) { /* leave the text as it is */ }
+      }
+      function add(role, text, isHtml) {
+        var div = document.createElement("div");
+        div.className = "demo-msg " + role;
+        if (isHtml) div.innerHTML = text; else div.textContent = text;
+        thread.appendChild(div);
+        thread.scrollTop = thread.scrollHeight;
+        return div;
+      }
+      function showLeft(n) {
+        left.textContent = n + " of " + total + " free messages left";
+        if (n <= 0) {
+          form.hidden = true; chips.hidden = true; document.getElementById("demo-controls").hidden = true;
+          document.getElementById("demo-end").hidden = false;
+        }
+      }
+      async function send(text) {
+        text = text.trim();
+        if (!text || busy) return;
+        busy = true; chips.hidden = true; input.value = "";
+        add("user", text);
+        var thinking = add("ai thinking", search ? "Searching the web…" : mode === "deep" ? "Thinking hard and double-checking…" : "Thinking…");
+        try {
+          var res = await fetch("/try", { method: "POST",
+            headers: { "Content-Type": "application/json", "X-Lucere": "1" },
+            body: JSON.stringify({ message: text, history: history, mode: mode, search: search }) });
+          var data = {};
+          try { data = await res.json(); } catch (e) {}
+          thinking.remove();
+          if (res.ok) {
+            var box = add("ai", format(data.reply), true);
+            drawMaths(box);
+            (data.images || []).forEach(function (src) {
+              if (!/^\/static\/images\/[\w.-]+$/.test(src)) return;
+              var img = document.createElement("img"); img.src = src; img.alt = "Picture made by Lucere"; img.className = "demo-img";
+              img.onload = function () { thread.scrollTop = thread.scrollHeight; };
+              box.appendChild(img);
+            });
+            var links = (data.sources || []).filter(function (r) { return /^https?:\/\//.test(r.url || ""); });
+            if (links.length) {
+              var list = document.createElement("div"); list.className = "demo-sources";
+              links.forEach(function (r, i) {
+                var a = document.createElement("a"); a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+                a.textContent = "[" + (i + 1) + "] " + (r.title || r.url).slice(0, 60);
+                list.appendChild(a);
+              });
+              box.appendChild(list);
+            }
+            if (data.note) { var n = document.createElement("p"); n.className = "demo-note"; n.textContent = data.note; box.appendChild(n); }
+            if (data.suggest_search && Number(data.left) > 0) {
+              var offer = document.createElement("button");
+              offer.type = "button"; offer.className = "demo-offer";
+              offer.textContent = "🌐 This may have changed. Search the web for the latest";
+              var query = data.suggest_search;
+              offer.addEventListener("click", function () { offer.remove(); setSearch(true); send(query); });
+              box.appendChild(offer);
+            }
+            history.push({ role: "user", text: text }, { role: "model", text: data.reply });
+          } else {
+            add("ai note", data.error || "Something went wrong. Please try again.");
+          }
+          if (typeof data.left === "number") showLeft(data.left);
+        } catch (e) {
+          thinking.remove();
+          add("ai note", "Could not reach Lucere. Check your internet and try again.");
+        }
+        busy = false;
+        if (!form.hidden) input.focus();
+      }
+      form.addEventListener("submit", function (e) { e.preventDefault(); send(input.value); });
+      chips.addEventListener("click", function (e) {
+        if (e.target.tagName !== "BUTTON") return;
+        if (e.target.dataset.search) setSearch(true);
+        send(e.target.textContent);
+      });
+    })();
+  </script>
+</body>
+</html>

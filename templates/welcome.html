@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Set up Lucere</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("lucere-theme");
+        if (!t) { t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = "light"; }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+  <script>
+    window.LUCERE_KEYS = {{ keys|tojson }};
+    window.LUCERE_LOCAL = {{ local|tojson }};
+  </script>
+  <script defer src="{{ url_for('static', filename='welcome.js') }}"></script>
+</head>
+<body class="site welcome-page">
+  <header class="site-nav slim">
+    <span class="brand">
+      <img src="{{ url_for('static', filename='lucere-icon-brand.svg') }}" alt="" onerror="this.style.display='none'">
+      <span>Lucere</span>
+    </span>
+    <ol class="stepper" id="stepper">
+      <li class="on" data-step="1"><span>1</span> Connect your AI</li>
+      <li data-step="2"><span>2</span> Start</li>
+    </ol>
+    <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ session.get('csrf', '') }}"><button class="link-btn">Log out</button></form>
+  </header>
+
+  <!-- ============ STEP 1: CONNECT KEYS ============ -->
+  <main class="welcome" id="step-1">
+    <section class="guide" id="guide" aria-live="polite"></section>
+  </main>
+
+  <!-- The four small pills, always at the bottom -->
+  <footer class="guide-bar" id="guide-bar">
+    <nav class="pills" id="pills" aria-label="Choose an AI"></nav>
+    <button type="button" class="start-btn" id="to-step-2">Start without a key</button>
+  </footer>
+
+  <dialog class="nudge" id="nudge" aria-labelledby="nudge-title">
+    <h2 id="nudge-title">We really suggest spending a few more minutes setting it all up.</h2>
+    <p id="nudge-text"></p>
+    <button type="button" class="btn-primary big" id="nudge-stay">OK, keep setting up</button>
+    <button type="button" class="link-btn" id="nudge-go">Start anyway</button>
+  </dialog>
+
+  <!-- ============ STEP 2: START ============ -->
+  <main class="welcome hidden" id="step-2">
+    <h1>You're all set.</h1>
+    <div class="see-first">
+      <button class="btn-primary big" id="see-impress">Impress me</button>
+      <button class="link-btn big" id="see-tour">Show me around</button>
+    </div>
+    <p class="sub">Or start with one of these.</p>
+    <div class="try-grid">
+      <a class="try" data-try="Explain how black holes form, simply"><span>💬</span><strong>Ask anything</strong><em>"Explain how black holes form, simply"</em></a>
+      <a class="try" data-try="Make me slides about renewable energy in the UAE"><span>📊</span><strong>Make slides</strong><em>"Slides about renewable energy in the UAE"</em></a>
+      <a class="try" data-try="Make me a Snake game" data-space="code"><span>🎮</span><strong>Build a game</strong><em>"Make me a Snake game"</em></a>
+      <a class="try" data-try="Quiz me on photosynthesis" data-space="study"><span>🎓</span><strong>Get quizzed</strong><em>"Quiz me on photosynthesis"</em></a>
+      <a class="try" data-try="Create an image of a cosy study desk at sunset, watercolour"><span>🖼️</span><strong>Create an image</strong><em>"A cosy study desk at sunset"</em></a>
+      <a class="try" data-try="Research the latest AI news this week and make me a short report" data-space="agent"><span>✨</span><strong>Use the agent</strong><em>"Research AI news and make a report"</em></a>
+    </div>
+    <div class="welcome-actions">
+      <button class="link-btn big" id="open-lucere">Just open Lucere</button>
+      <button class="link-btn" id="back-to-1">← Back to keys</button>
+    </div>
+  </main>
+</body>
+</html>

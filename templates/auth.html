@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ "Create your account" if mode == "signup" else "Log in" }} · Lucere</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("lucere-theme");
+        if (!t) { t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = "light"; }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}">
+  <script defer src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body class="site auth-page landing">
+  <button class="theme-toggle" type="button" aria-label="Switch between light and dark mode">
+    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+  </button>
+  <a class="brand auth-brand" href="/">
+    <img src="{{ url_for('static', filename='lucere-icon-brand.svg') }}" alt="" onerror="this.style.display='none'">
+    <span>Lucere</span>
+  </a>
+
+  <main class="auth-card">
+    {% if mode == "signup" %}
+      <h1>Create your account</h1>
+      <p class="sub">Free forever. No credit card.</p>
+    {% else %}
+      <h1>Welcome back</h1>
+      <p class="sub">Log in to pick up where you left off.</p>
+    {% endif %}
+
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+
+    {% if google %}
+      <a class="google-btn" href="/auth/google">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Continue with Google
+      </a>
+      <div class="or"><span>or with email</span></div>
+    {% endif %}
+
+    <form method="post" class="form" autocomplete="on">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if mode == "signup" %}
+        <label>Your first name
+          <input name="name" value="{{ form.name }}" maxlength="40" autocomplete="given-name" placeholder="What should Lucere call you?">
+        </label>
+      {% endif %}
+      <label>Email
+        <input name="email" type="email" value="{{ form.email }}" required autocomplete="email" placeholder="you@example.com">
+      </label>
+      <label>Password
+        <input name="password" type="password" required minlength="{{ 8 if mode == 'signup' else 1 }}"
+               autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}"
+               placeholder="{{ 'At least 8 characters' if mode == 'signup' else '' }}">
+      </label>
+      {% if mode == "signup" %}
+        <label>Password again
+          <input name="password2" type="password" required minlength="8" autocomplete="new-password">
+        </label>
+      {% endif %}
+      <button class="btn-primary wide" type="submit">{{ "Create account" if mode == "signup" else "Log in" }}</button>
+    </form>
+
+    <p class="switch">
+      {% if mode == "signup" %}
+        Already have an account? <a href="/login">Log in</a>
+      {% else %}
+        New to Lucere? <a href="/signup">Create a free account</a>
+      {% endif %}
+    </p>
+    {% if mode == "signup" %}
+      <p class="small">By signing up you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy</a> pages.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

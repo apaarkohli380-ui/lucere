@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+.git/
+.DS_Store
+data/
+static/files/
+static/images/
+backup-before-fix/
+test_gemini.py
+backup-*/
+*.bak-*
