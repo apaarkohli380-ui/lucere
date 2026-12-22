@@ -34,6 +34,8 @@ import features
 import agent
 import exports
 import accounts
+import confirm
+from werkzeug.exceptions import HTTPException
 import brain
 import impress
 
@@ -285,19 +287,21 @@ def limited_search(query):
 
 # Addresses anyone can open without logging in
 OPEN_PATHS = {"/", "/login", "/signup", "/logout", "/info", "/auth/google", "/auth/google/callback", "/try",
-              "/impress", "/impress/picture", "/privacy", "/terms"}
+              "/impress", "/impress/picture", "/privacy", "/terms", "/check-email", "/resend"}
 
 
 @app.before_request
 def load_user():
     """Find who is logged in, and unlock their keys for this request."""
-    g.user = accounts.get_user(session.get("uid"))
-    g.user_keys = accounts.get_keys(g.user) if g.user else {}
-    if g.user is None and session.get("uid"):
+    found = accounts.get_user(session.get("uid"))
+    if found is None and session.get("uid"):
         session.clear()   # the account was deleted
+    # Someone who has not clicked their confirm link yet is treated as logged out
+    g.user = found if (found and found.get("verified", 1)) else None
+    g.user_keys = accounts.get_keys(g.user) if g.user else {}
 
     path = request.path
-    if path in OPEN_PATHS or path.startswith("/static/"):
+    if path in OPEN_PATHS or path.startswith(("/static/", "/verify/")):
         return None
     if g.user is None:
         if request.method == "GET" and not path.startswith(("/email/", "/me/", "/download/")):
@@ -335,6 +339,7 @@ def get_data():
 
 
 def busy_error():
+    accounts.log_event("busy", request.path)
     if ai.has_own_keys():
         message = "Your free AIs are all busy or used up right now. Wait a minute, or add another free key."
     else:
@@ -556,10 +561,15 @@ def signup():
         elif ai.public_mode() and not signup_allowed():
             error = "Too many new accounts from here. Please try again in an hour."
         else:
-            user, error = accounts.create_user(form["email"], request.form.get("password", ""), form["name"])
-            if user:
+            user, error = accounts.create_user(form["email"], request.form.get("password", ""), form["name"],
+                                               verified=0 if confirm.confirm_ready() else 1)
+            if user and user["verified"]:
                 start_session(user)
                 return redirect("/welcome")
+            if user:
+                session["pending"] = user["email"]
+                session["note"] = send_confirm_link(user["email"])
+                return redirect("/check-email")
     return render_template("auth.html", mode="signup", error=error, form=form, csrf=csrf_token(), google=google_ready())
 
 
@@ -577,6 +587,10 @@ def login():
             error = "Too many tries. Please wait 15 minutes."
         else:
             user = accounts.check_login(form["email"], request.form.get("password", ""))
+            if user and not user["verified"]:
+                session["pending"] = user["email"]
+                session["note"] = ""
+                return redirect("/check-email")
             if user:
                 start_session(user)
                 return redirect("/")
@@ -831,6 +845,118 @@ def delete_me():
     accounts.delete_user(g.user["id"])
     session.clear()
     return jsonify({"deleted": True})
+
+
+def site_root():
+    root = request.host_url
+    if ai.public_mode() and root.startswith("http://"):
+        root = "https://" + root[len("http://"):]   # online hosts sit behind https
+    return root
+
+
+def send_confirm_link(email):
+    """Emails the confirm link. Returns a message for the page, or '' when it was sent."""
+    if not confirm.confirm_ready():
+        return ""
+    link = site_root() + "verify/" + confirm.make_token(email)
+    return confirm.send_confirm(email, link) or ""
+
+
+@app.route("/check-email")
+def check_email_page():
+    email = session.get("pending", "")
+    if not email:
+        return redirect("/login")
+    return render_template("check_email.html", email=email, note=session.get("note", ""), csrf=csrf_token(), error="")
+
+
+@app.route("/resend", methods=["POST"])
+def resend_confirm():
+    email = session.get("pending", "")
+    if not email or request.form.get("csrf") != session.get("csrf"):
+        return redirect("/login")
+    if not resend_allowed():
+        return render_template("check_email.html", email=email, note="", csrf=csrf_token(),
+                               error="Too many emails asked for. Please wait an hour.")
+    session["note"] = send_confirm_link(email)
+    return redirect("/check-email")
+
+
+@app.route("/verify/<token>")
+def verify_email(token):
+    email = confirm.read_token(token)
+    user = accounts.find_by_email(email) if email else None
+    if user is None:
+        return render_template("check_email.html", email="", note="", csrf=csrf_token(), error=
+                               "This link is not valid or has run out. Log in and we will send a new one.")
+    accounts.set_verified(user["id"])
+    session.pop("pending", None)
+    session.pop("note", None)
+    start_session(accounts.get_user(user["id"]))
+    return redirect("/welcome")
+
+
+def resend_allowed():
+    """At most 5 'send it again' clicks an hour from one internet address."""
+    now = time.time()
+    key = "resend:" + visitor_id()
+    with usage_lock:
+        times = [t for t in usage.get(key, []) if now - t < 60 * 60]
+        if len(times) >= 5:
+            return False
+        usage[key] = times + [now]
+        save_usage()
+    return True
+
+
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+
+
+def uae_day(timestamp):
+    """Which day (UAE time, UTC+4) a moment falls on, as a number."""
+    return int((timestamp + 4 * 3600) // 86400)
+
+
+def monday_start():
+    """The start of this week: Monday 00:00 UAE time, as a timestamp."""
+    today = uae_day(time.time())
+    weekday = (today + 3) % 7          # 0 = Monday
+    return (today - weekday) * 86400 - 4 * 3600
+
+
+@app.route("/admin")
+def admin_page():
+    """Only the email in ADMIN_EMAIL can see this. Everyone else gets 'not found'."""
+    if not ADMIN_EMAIL or not g.user or g.user["email"].strip().lower() != ADMIN_EMAIL:
+        return "Not found", 404
+    people = accounts.admin_summary()
+    since = monday_start()
+    events = accounts.recent_events(since)
+    today = uae_day(time.time())
+    days = []
+    for offset in range(6, -1, -1):
+        day = today - offset
+        days.append({
+            "label": time.strftime("%a %d %b", time.gmtime(day * 86400)),
+            "count": sum(1 for p in people if uae_day(p["created"]) == day),
+        })
+    problems = [e for e in events if e["kind"] in ("error", "busy")]
+    stats = {
+        "total": len(people),
+        "week": sum(1 for p in people if p["created"] >= since),
+        "finished": sum(1 for p in people if p["onboarded"]),
+        "with_keys": sum(1 for p in people if p["key_names"]),
+        "unconfirmed": sum(1 for p in people if not p["verified"]),
+        "busy": sum(1 for e in events if e["kind"] == "busy"),
+        "errors": sum(1 for e in events if e["kind"] == "error"),
+    }
+    recent = [{
+        "when": time.strftime("%a %d %b, %H:%M", time.gmtime(e["created"] + 4 * 3600)),
+        "kind": "Free AI full" if e["kind"] == "busy" else "Error",
+        "detail": e["detail"],
+    } for e in problems[:15]]
+    return render_template("admin.html", people=people, stats=stats, days=days, recent=recent,
+                           confirm_on=confirm.confirm_ready(), now=time.strftime("%a %d %b %Y, %H:%M", time.gmtime(time.time() + 4 * 3600)))
 
 
 @app.route("/info")
@@ -1301,6 +1427,16 @@ def read_file():
 @app.errorhandler(413)
 def file_too_big(error):
     return jsonify({"error": "That file is too big. The limit is 12 MB."}), 413
+
+
+@app.errorhandler(Exception)
+def log_problem(error):
+    """Normal web errors (like 'page not found') pass through. Anything else is counted for the admin page."""
+    if isinstance(error, HTTPException):
+        return error.get_response()
+    accounts.log_event("error", request.path + " " + type(error).__name__)
+    app.logger.exception("Something went wrong on %s", request.path)
+    return jsonify({"error": "Something went wrong. Please try again."}), 500
 
 
 def table_rows(data):

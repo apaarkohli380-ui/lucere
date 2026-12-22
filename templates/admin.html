@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="refresh" content="60">
+  <title>Admin · Lucere</title>
+  <style>
+    body { font: 15px -apple-system, system-ui, sans-serif; margin: 0; padding: 24px; background: #f6f3ee; color: #222; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 17px; margin: 28px 0 10px; }
+    .muted { color: #777; font-size: 13px; }
+    .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 18px 0; }
+    .stat { background: #fff; border: 1px solid #e2ddd3; border-radius: 12px; padding: 14px 18px; min-width: 130px; }
+    .stat b { display: block; font-size: 24px; }
+    .bad b { color: #b03a2e; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eee; font-size: 14px; vertical-align: top; }
+    th { background: #faf8f4; font-weight: 600; }
+    .yes { color: #1f7a3d; font-weight: 600; } .no { color: #999; }
+    .warn { background: #fff4e5; border: 1px solid #f0c98a; border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
+    .bars { display: flex; gap: 8px; align-items: flex-end; height: 120px; background: #fff; border-radius: 12px; padding: 12px; }
+    .bar { flex: 1; text-align: center; font-size: 12px; color: #555; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+    .bar i { display: block; background: #c0553b; border-radius: 6px 6px 0 0; min-height: 3px; }
+    @media (max-width: 700px) { .hide-small { display: none; } }
+  </style>
+</head>
+<body>
+  <h1>Lucere admin</h1>
+  <div class="muted">Read only. Shows sign-ups, problems and key names. Never key values or chats. Updates by itself every minute. Updated {{ now }} (UAE time).</div>
+
+  {% if not confirm_on %}
+  <div class="warn"><b>Email confirmation is OFF.</b> New accounts are confirmed straight away. To turn it on, set EMAIL_ADDRESS and EMAIL_APP_PASSWORD in Render.</div>
+  {% endif %}
+
+  <div class="stats">
+    <div class="stat"><b>{{ stats.week }}</b>sign-ups this week (since Monday)</div>
+    <div class="stat"><b>{{ stats.total }}</b>sign-ups in total</div>
+    <div class="stat"><b>{{ stats.finished }}</b>finished setup</div>
+    <div class="stat"><b>{{ stats.with_keys }}</b>added at least one key</div>
+    <div class="stat {% if stats.unconfirmed %}bad{% endif %}"><b>{{ stats.unconfirmed }}</b>not confirmed email yet</div>
+    <div class="stat {% if stats.busy %}bad{% endif %}"><b>{{ stats.busy }}</b>"free AI full" this week</div>
+    <div class="stat {% if stats.errors %}bad{% endif %}"><b>{{ stats.errors }}</b>errors this week</div>
+  </div>
+
+  <h2>Sign-ups, last 7 days</h2>
+  {% set top = days | map(attribute="count") | max %}
+  <div class="bars">
+    {% for d in days %}
+    <div class="bar"><span>{{ d.count }}</span><i style="height: {{ (d.count / (top or 1) * 100) | round | int }}%;"></i><span>{{ d.label }}</span></div>
+    {% endfor %}
+  </div>
+
+  <h2>Problems this week</h2>
+  <table>
+    <thead><tr><th>When (UAE)</th><th>What</th><th class="hide-small">Where</th></tr></thead>
+    <tbody>
+    {% for r in recent %}
+      <tr><td>{{ r.when }}</td><td>{{ r.kind }}</td><td class="hide-small">{{ r.detail }}</td></tr>
+    {% else %}
+      <tr><td colspan="3">No problems this week.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>People</h2>
+  <table>
+    <thead><tr><th>Email</th><th class="hide-small">Name</th><th>Signed up</th><th>Email confirmed</th><th>Setup done</th><th>Keys (names only)</th></tr></thead>
+    <tbody>
+    {% for p in people %}
+      <tr>
+        <td>{{ p.email }}</td>
+        <td class="hide-small">{{ p.name or "-" }}</td>
+        <td>{{ p.signed }}</td>
+        <td>{% if p.verified %}<span class="yes">yes</span>{% else %}<span class="no">no</span>{% endif %}</td>
+        <td>{% if p.onboarded %}<span class="yes">yes</span>{% else %}<span class="no">no</span>{% endif %}</td>
+        <td>{% if p.key_names %}{{ p.key_names | join(", ") }}{% else %}<span class="no">none</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">No sign-ups yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

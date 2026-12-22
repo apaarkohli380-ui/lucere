@@ -204,3 +204,10 @@
 .site-nav a, .site-nav button { white-space: nowrap; }
 @media (max-width: 960px) { .site-nav nav { display: none; } }
 @media (max-width: 960px) { .everything { max-width: 520px; } }
+
+/* Impress me, at the top: a button that gently pulses so it is the first thing people try */
+.top-impress { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 26px auto 10px; text-align: center; }
+.top-impress button { font-size: 20px; padding: 18px 38px; animation: impress-pulse 2.4s ease-in-out infinite; }
+.top-impress span { color: var(--muted); font-size: 15px; max-width: 420px; }
+@keyframes impress-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .top-impress button { animation: none; } }

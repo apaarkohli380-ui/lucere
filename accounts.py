@@ -125,6 +125,14 @@ def setup():
                 created DOUBLE PRECISION NOT NULL
             )
         """)
+        db.execute(f"""
+            CREATE TABLE IF NOT EXISTS events (
+                id {number},
+                created DOUBLE PRECISION NOT NULL,
+                kind TEXT NOT NULL,
+                detail TEXT NOT NULL DEFAULT ''
+            )
+        """)
         db.execute("""
             CREATE TABLE IF NOT EXISTS user_data (
                 user_id INTEGER NOT NULL,
@@ -137,6 +145,18 @@ def setup():
 
 
 setup()
+
+
+def add_confirm_column():
+    """Accounts made before email confirmation count as confirmed (DEFAULT 1)."""
+    try:
+        with db_lock, connect() as db:
+            db.execute("ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 1")
+    except Exception:
+        pass   # the column is already there
+
+
+add_confirm_column()
 
 
 # ======================================================================
@@ -152,7 +172,7 @@ def valid_email(value):
     return len(parts) == 2 and parts[0] and "." in parts[1] and " " not in value
 
 
-def create_user(email, password, name):
+def create_user(email, password, name, verified=1):
     """Returns (user, error)."""
     email = clean_email(email)
     name = str(name or "").strip()[:40]
@@ -165,13 +185,25 @@ def create_user(email, password, name):
     try:
         with db_lock, connect() as db:
             cursor = db.execute(
-                "INSERT INTO users (email, name, password_hash, created) VALUES (?, ?, ?, ?) RETURNING id",
-                (email, name, generate_password_hash(password), time.time()),
+                "INSERT INTO users (email, name, password_hash, created, verified) VALUES (?, ?, ?, ?, ?) RETURNING id",
+                (email, name, generate_password_hash(password), time.time(), int(verified)),
             )
             user_id = cursor.fetchone()["id"]
     except DUPLICATE_ERRORS:
         return None, "There is already an account with this email. Try logging in."
+    log_event("signup")
     return get_user(user_id), None
+
+
+def find_by_email(email):
+    with connect() as db:
+        row = db.execute("SELECT * FROM users WHERE email = ?", (clean_email(email),)).fetchone()
+    return dict(row) if row else None
+
+
+def set_verified(user_id):
+    with db_lock, connect() as db:
+        db.execute("UPDATE users SET verified = 1 WHERE id = ?", (user_id,))
 
 
 def check_login(email, password):
@@ -201,7 +233,7 @@ def google_user(email, name):
     try:
         with db_lock, connect() as db:
             cursor = db.execute(
-                "INSERT INTO users (email, name, password_hash, created) VALUES (?, ?, ?, ?) RETURNING id",
+                "INSERT INTO users (email, name, password_hash, created, verified) VALUES (?, ?, ?, ?, 1) RETURNING id",
                 (email, str(name or "").strip()[:40], GOOGLE_ONLY, time.time()),
             )
             user_id = cursor.fetchone()["id"]
@@ -269,6 +301,42 @@ def save_keys(user_id, keys):
     with db_lock, connect() as db:
         db.execute("UPDATE users SET keys_locked = ? WHERE id = ?", (lock(json.dumps(clean)), user_id))
     return clean
+
+
+def log_event(kind, detail=""):
+    """Counts things for the admin page. Never put chats, keys or passwords here."""
+    try:
+        with db_lock, connect() as db:
+            db.execute("INSERT INTO events (created, kind, detail) VALUES (?, ?, ?)",
+                       (time.time(), str(kind)[:20], str(detail)[:200]))
+    except Exception:
+        pass
+
+
+def recent_events(since):
+    with connect() as db:
+        rows = db.execute("SELECT created, kind, detail FROM events WHERE created >= ? ORDER BY created DESC LIMIT 300",
+                          (since,)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def admin_summary():
+    """For the admin page only: who signed up, and which key NAMES are set. Never the key values or chats."""
+    with connect() as db:
+        rows = db.execute("SELECT id, email, name, created, onboarded, verified, keys_locked FROM users ORDER BY created DESC").fetchall()
+    people = []
+    for row in rows:
+        user = dict(row)
+        people.append({
+            "email": user["email"],
+            "name": user["name"] or "",
+            "created": user["created"],
+            "signed": time.strftime("%d %b %Y", time.localtime(user["created"])),
+            "onboarded": bool(user["onboarded"]),
+            "verified": bool(user["verified"]),
+            "key_names": sorted(get_keys(user).keys()),
+        })
+    return people
 
 
 def key_status(keys):
