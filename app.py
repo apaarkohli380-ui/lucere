@@ -141,7 +141,7 @@ def trial_left():
 
 
 def use_trial():
-    """Count one use. When the free tries are used up, carry on with the AI that needs no key."""
+    """Count one use. When the free messages are used up, returns the "connect your keys" answer."""
     if not ai.public_mode() or ai.has_own_keys():
         return None
     with usage_lock:
@@ -152,8 +152,7 @@ def use_trial():
             if record.get("day") != today:
                 record = {"day": today, "count": 0}
             if record["count"] >= TRIAL_MESSAGES:
-                g.no_key_mode = True
-                return None
+                return connect_keys("You've used your free messages for today.")
             records[key] = record
         for key, record in records.items():
             record["count"] += 1
@@ -342,8 +341,15 @@ def get_data():
     return data if isinstance(data, dict) else {}
 
 
+def connect_keys(message):
+    """The page opens a big "connect your keys" box when it sees this code."""
+    return jsonify({"error": message + " Connect your own free keys to keep going. It only takes a few minutes!", "code": "connect"}), 429
+
+
 def busy_error():
     accounts.log_event("busy", request.path)
+    if ai.public_mode() and not ai.has_own_keys():
+        return connect_keys("The shared AI is full right now.")
     if ai.has_own_keys():
         message = "Your free AIs are all busy or used up right now. Wait a minute, or add another free key."
     else:
@@ -1364,12 +1370,12 @@ def run_agent():
 
     history = ai.clean_history(data.get("history"), 12)
     rules = extra_rules(data)
-    user, keys, no_key = g.user, g.user_keys, getattr(g, "no_key_mode", False)
+    user, keys = g.user, g.user_keys
     hooks = {"search": limited_search, "save_file": save_text_file, "export": export_file}
 
     def events():
         """Send what the agent does, one JSON line at a time, while it works."""
-        g.user, g.user_keys, g.no_key_mode = user, keys, no_key
+        g.user, g.user_keys = user, keys
         work = agent.run_agent(task, history, rules, hooks)
         try:
             while True:

@@ -140,7 +140,7 @@ Good to know about Render's free plan:
 
 - **Impress me** (`impress.py`, `static/impress.js`): one word becomes a game, slides, a quiz and a picture. One AI call writes the content, `clean_world` checks it, and the game rules are our own code.
 - **Tour** (`static/tour.js`): add a line to the `TOUR` list to add a stop.
-- **No key needed**: when every key is used up or missing, OVHcloud answers (`call_ovh` in `ai.py`). It allows 2 messages a minute per model for everyone on the server together.
+- **Backup AI**: when a person's own keys are all used up, OVHcloud answers (`call_ovh` in `ai.py`). People with no keys get a few messages a day on your keys, then Lucere asks them to connect their own.
 - **Easier keys** (`/welcome`): copy a key, press Paste. `read_pasted` in `ai.py` finds the key in whatever was pasted.
 - **Homepage cards and quiz** (`static/home.js`): change the questions in `CARDS` and `QUESTIONS`.
 - **Code tab**: you can edit the code in the preview panel.

@@ -143,6 +143,7 @@ async function api(path, body) {
     const err = new Error(data.error || "Something went wrong (status " + res.status + ").");
     err.code = data.code;
     if (data.code === "login") { window.location.href = "/login"; }
+    if (data.code === "connect") askToConnect(data.error);
     if (data.code === "add_key") keyBar(data.error);
     throw err;
   }
@@ -194,6 +195,16 @@ function suggestKey(state) {
 }
 $("key-bar-close").addEventListener("click", () => { $("key-bar").hidden = true; keyBarClosed = true; });
 
+// No keys yet and the free messages are used up: ask for keys instead of giving a weak answer
+function askToConnect(text) {
+  $("connect-text").textContent = text;
+  $("key-bar").hidden = true;
+  if (!$("connect").open) $("connect").showModal();
+}
+$("connect-go").addEventListener("click", () => {   // keep what they were typing, it comes back after the key steps
+  try { sessionStorage.setItem("lucere-draft", box.value); } catch (e) { /* ignore */ }
+});
+
 /* ---------- 3. Settings and free trial ---------- */
 
 let userName = load("lucere-name", "");
@@ -219,7 +230,7 @@ async function openSettings() {
     input.placeholder = input.dataset.hint;
   });
   $("keys-intro").textContent = serverInfo.public
-    ? "Lucere works without a key, but everyone shares that AI. Your own free keys give you much more. They are locked (encrypted) in your account."
+    ? "You get a few free messages a day to try Lucere. Your own free keys give you much more, and only take a few minutes. They are locked (encrypted) in your account."
     : "Optional on your own computer: Lucere already uses the keys in your .env file. Keys saved here are used first, and are locked in your account.";
   $("settings").showModal();
   try {
@@ -306,10 +317,10 @@ async function refreshInfo() {
     note.innerHTML = "";
     const span = document.createElement("span");
     span.className = "trial-note";
-    span.textContent = serverInfo.trial_left > 0 ? "Full-speed tries left today: " + serverInfo.trial_left + ". " : "You are using the AI that needs no key. ";
+    span.textContent = serverInfo.trial_left > 0 ? "Free messages left today: " + serverInfo.trial_left + ". " : "Your free messages are used up. ";
     const link = document.createElement("a");
     link.href = "/welcome";
-    link.textContent = "Add a free key for more.";
+    link.textContent = "Connect your free keys, it only takes a few minutes!";
     note.append(span, link);
   } else {
     note.textContent = "Lucere can make mistakes, so check important answers. Chats are saved in your account.";
@@ -2044,6 +2055,7 @@ async function streamEvents(path, body, onEvent) {
     try { data = await res.json(); } catch (e) { /* not JSON */ }
     if (data.code === "login") window.location.href = "/login";
     if (data.code === "add_key") keyBar(data.error);
+    if (data.code === "connect") askToConnect(data.error);
     throw new Error(data.error || "Something went wrong (status " + res.status + ").");
   }
   const reader = res.body.getReader();
@@ -2638,6 +2650,12 @@ renderLibrary();
 enterSpace("chat");
 refreshBox();
 refreshInfo();
+
+try {
+  const draft = sessionStorage.getItem("lucere-draft");
+  sessionStorage.removeItem("lucere-draft");
+  if (draft) { box.value = draft; refreshBox(); }
+} catch (e) { /* ignore */ }
 
 const startAddress = window.location.search;   // before the lines below tidy it away
 

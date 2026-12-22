@@ -379,6 +379,22 @@
     </div>
   </aside>
 
+  <!-- ================= CONNECT YOUR KEYS (when the free messages are used up) ================= -->
+  <dialog class="modal connect" id="connect">
+    <form method="dialog" class="modal-inner">
+      <h2>Keep going, free!</h2>
+      <p id="connect-text"></p>
+      <ol class="connect-steps">
+        <li><b>Open</b> the page we show you</li>
+        <li><b>Copy</b> your free key</li>
+        <li><b>Paste</b> it into Lucere</li>
+      </ol>
+      <a class="btn-primary big" id="connect-go" href="/welcome">Connect my free keys</a>
+      <p class="hint">Just a few minutes, once. No card needed. Your message will be waiting here.</p>
+      <button class="link" value="later">Not now</button>
+    </form>
+  </dialog>
+
   <!-- ================= SLIDESHOW ON OR OFF (asked once, after logging in) ================= -->
   <dialog class="modal" id="ask-slides">
     <form method="dialog" class="modal-inner">

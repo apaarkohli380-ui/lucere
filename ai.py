@@ -67,9 +67,6 @@ def get_key(name):
     keys = user_keys()
     if name in keys:
         return keys[name]
-    # Someone without keys, whose free tries are used up: only the AI that needs no key
-    if has_request_context() and getattr(g, "no_key_mode", False):
-        return ""
     # Online, people who bring their own keys use only their own keys
     if public_mode() and keys:
         return ""

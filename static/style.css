@@ -1071,3 +1071,14 @@ a.pill { display: inline-block; text-decoration: none; }
 .key-bar .btn-primary { margin: 0; padding: 10px 16px; white-space: nowrap; text-decoration: none; }
 .key-bar button { width: 36px; height: 36px; border: 0; background: none; color: inherit; font-size: 22px; cursor: pointer; }
 .foot-note a { color: inherit; }
+
+/* "Connect your keys": big and clear */
+.connect .modal-inner { text-align: center; align-items: center; padding: 32px 28px 20px; gap: 14px; }
+.connect h2 { font-size: 42px; line-height: 1.05; }
+.connect #connect-text { margin: 0; font-size: 18px; max-width: 400px; }
+.connect-steps { list-style: none; counter-reset: step; display: flex; gap: 10px; width: 100%; margin: 4px 0; padding: 0; }
+.connect-steps li { counter-increment: step; flex: 1; padding: 14px 8px; border-radius: 16px; background: var(--accent-soft); font-size: 15px; line-height: 1.35; }
+.connect-steps li::before { content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; margin: 0 auto 8px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.connect #connect-go { width: 100%; padding: 17px; border-radius: 999px; font-size: 20px; font-weight: 700; text-align: center; text-decoration: none; }
+.connect .hint { margin: 0; }
+.connect .link { min-height: 44px; border: 0; background: none; color: var(--muted); text-decoration: underline; }
