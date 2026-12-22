@@ -128,7 +128,6 @@ Good to know about Render's free plan:
 ## Not built yet
 
 - An online database for accounts, so they survive restarts on free hosting.
-- Password reset by email (for now, change it in Settings while logged in).
 - Arabic text in PDF downloads (shown in Word and PowerPoint; PDF needs a shaping library).
 
 ## How Lucere decides and remembers

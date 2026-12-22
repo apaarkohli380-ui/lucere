@@ -211,3 +211,19 @@
 .top-impress span { color: var(--muted); font-size: 15px; max-width: 420px; }
 @keyframes impress-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .top-impress button { animation: none; } }
+
+/* The chat is on the first screen, so people can try it straight away */
+.hero-site { padding-top: clamp(14px, 2.4vw, 30px); }
+.hero-site .one-ai { margin-bottom: 8px; font-size: clamp(24px, 3.6vw, 42px); }
+.hero-site .everything { margin-bottom: 14px; font-size: 16px; gap: 2px 18px; }
+.hero-site .demo { margin-top: 0; }
+.hero-site .demo-head { padding-block: 10px; }
+.hero-site .demo-thread { min-height: 70px; padding-block: 10px; }
+.demo-chips { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+.demo-chips::-webkit-scrollbar { display: none; }
+.demo-chips button { flex: none; }
+.see-more { display: inline-block; margin: 22px 0 46px; font-weight: 600; font-size: 17px; color: var(--accent); }
+.see-more span { display: inline-block; animation: nudge 1.4s ease-in-out infinite; }
+#more { scroll-margin-top: 90px; }
+@media (max-width: 600px) { .hero-site .everything { font-size: 14px; gap: 0 12px; margin-bottom: 10px; } .hero-site .demo-tip { display: none; } }
+@media (prefers-reduced-motion: reduce) { .see-more span { animation: none; } }

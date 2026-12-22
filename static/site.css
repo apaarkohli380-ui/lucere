@@ -275,3 +275,9 @@ body.site.auth-page { display: flex; flex-direction: column; align-items: center
 .demo-math { margin: 6px 0; overflow-x: auto; }
 .demo-msg .katex { font-size: 1.05em; }
 .demo-offer { display: inline-block; margin-top: 10px; border: 1px dashed var(--accent); background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 7px 14px; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+
+.auth-card .forgot { align-self: flex-end; margin-top: -6px; color: var(--accent); font-size: 14px; }
+
+/* Confirm and new-password emails often land in spam, so say it loudly */
+.spam-big { margin: 18px 0; padding: 18px; border-radius: 18px; background: var(--accent); color: var(--accent-ink); text-align: center; font-weight: 800; font-size: clamp(28px, 6vw, 44px); line-height: 1.08; letter-spacing: -.02em; text-transform: uppercase; }
+.spam-big small { display: block; margin-top: 8px; font-size: 17px; font-weight: 500; letter-spacing: 0; line-height: 1.35; text-transform: none; }

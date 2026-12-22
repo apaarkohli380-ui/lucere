@@ -279,6 +279,17 @@ def change_password(user_id, old_password, new_password):
     return None
 
 
+def reset_password(user_id, new_password):
+    """For someone who opened the link in their email. That also proves the email is theirs. Returns an error or None."""
+    if len(new_password) < 8:
+        return "Your new password needs at least 8 characters."
+    if len(new_password) > 200:
+        return "That password is too long."
+    with db_lock, connect() as db:
+        db.execute("UPDATE users SET password_hash = ?, verified = 1 WHERE id = ?", (generate_password_hash(new_password), user_id))
+    return None
+
+
 def delete_user(user_id):
     with db_lock, connect() as db:
         db.execute("DELETE FROM user_data WHERE user_id = ?", (user_id,))

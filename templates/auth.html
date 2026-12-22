@@ -36,6 +36,16 @@
     {% if mode == "signup" %}
       <h1>Create your account</h1>
       <p class="sub">Free forever. No credit card.</p>
+    {% elif mode == "forgot" %}
+      <h1>Forgot your password?</h1>
+      <p class="sub">Type your email and we'll send you a link to make a new one.</p>
+    {% elif mode == "sent" %}
+      <h1>Check your email</h1>
+      <p class="sub">If <strong>{{ form.email }}</strong> has a Lucere account, a link is on its way. It works for 1 hour.</p>
+      <p class="spam-big">Look in your spam folder!<small>It often lands there. Look for an email from <b>Lucere</b>, open it and press the link.</small></p>
+    {% elif mode == "reset" %}
+      <h1>Make a new password</h1>
+      <p class="sub">This also logs you out on your other devices.</p>
     {% else %}
       <h1>Welcome back</h1>
       <p class="sub">Log in to pick up where you left off.</p>
@@ -51,6 +61,7 @@
       <div class="or"><span>or with email</span></div>
     {% endif %}
 
+    {% if mode != "sent" %}
     <form method="post" class="form" autocomplete="on">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {% if mode == "signup" %}
@@ -58,25 +69,29 @@
           <input name="name" value="{{ form.name }}" maxlength="40" autocomplete="given-name" placeholder="What should Lucere call you?">
         </label>
       {% endif %}
-      <label>Email
+      {% if mode != "reset" %}<label>Email
         <input name="email" type="email" value="{{ form.email }}" required autocomplete="email" placeholder="you@example.com">
-      </label>
-      <label>Password
-        <input name="password" type="password" required minlength="{{ 8 if mode == 'signup' else 1 }}"
-               autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}"
-               placeholder="{{ 'At least 8 characters' if mode == 'signup' else '' }}">
-      </label>
-      {% if mode == "signup" %}
+      </label>{% endif %}
+      {% if mode != "forgot" %}<label>{{ "New password" if mode == "reset" else "Password" }}
+        <input name="password" type="password" required minlength="{{ 1 if mode == 'login' else 8 }}"
+               autocomplete="{{ 'current-password' if mode == 'login' else 'new-password' }}"
+               placeholder="{{ '' if mode == 'login' else 'At least 8 characters' }}">
+      </label>{% endif %}
+      {% if mode == "login" and can_reset %}<a class="forgot" href="/forgot">Forgot password?</a>{% endif %}
+      {% if mode in ("signup", "reset") %}
         <label>Password again
           <input name="password2" type="password" required minlength="8" autocomplete="new-password">
         </label>
       {% endif %}
-      <button class="btn-primary wide" type="submit">{{ "Create account" if mode == "signup" else "Log in" }}</button>
+      <button class="btn-primary wide" type="submit">{{ {"signup": "Create account", "login": "Log in", "forgot": "Send me a link", "reset": "Save new password"}[mode] }}</button>
     </form>
+    {% endif %}
 
     <p class="switch">
       {% if mode == "signup" %}
         Already have an account? <a href="/login">Log in</a>
+      {% elif mode != "login" %}
+        <a href="/login">Back to log in</a>
       {% else %}
         New to Lucere? <a href="/signup">Create a free account</a>
       {% endif %}

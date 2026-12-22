@@ -38,7 +38,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-html { overflow: hidden; }   /* the page itself never scrolls, only the parts inside it */
+html.app { overflow: hidden; }   /* only the chat app: its page never scrolls, just the parts inside it. The homepage must scroll! */
 body {
   position: relative;
   display: flex;

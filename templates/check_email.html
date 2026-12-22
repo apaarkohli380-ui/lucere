@@ -26,7 +26,7 @@
     <h1 style="font: 400 44px/1.1 var(--serif, Georgia, serif); margin: 0 0 16px;">{% if email and sent %}Check your email{% elif email %}The email didn't send{% else %}That link didn't work{% endif %}</h1>
     {% if email and sent %}
       <p>We sent a link to <strong>{{ email }}</strong>. Click it to confirm your account. It works for 24 hours.</p>
-      <p>Can't find it? Check your spam folder.</p>
+      <p class="spam-big">Look in your spam folder!<small>It often lands there. Look for an email from <b>Lucere</b>, open it and press the link.</small></p>
     {% elif email %}
       <p>Your account is saved, but we could not send the link to <strong>{{ email }}</strong>. Press the button to try again.</p>
     {% endif %}

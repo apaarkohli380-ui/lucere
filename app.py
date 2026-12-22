@@ -289,21 +289,23 @@ def limited_search(query):
 
 # Addresses anyone can open without logging in
 OPEN_PATHS = {"/", "/login", "/signup", "/logout", "/info", "/auth/google", "/auth/google/callback", "/try",
-              "/impress", "/impress/picture", "/privacy", "/terms", "/check-email", "/resend"}
+              "/impress", "/impress/picture", "/privacy", "/terms", "/check-email", "/resend", "/forgot"}
 
 
 @app.before_request
 def load_user():
     """Find who is logged in, and unlock their keys for this request."""
     found = accounts.get_user(session.get("uid"))
+    if found and session.get("pw", found["password_hash"][-12:]) != found["password_hash"][-12:]:
+        found = None      # the password was changed since: log out this device
     if found is None and session.get("uid"):
-        session.clear()   # the account was deleted
+        session.clear()   # the account was deleted, or logged out above
     # Someone who has not clicked their confirm link yet is treated as logged out
     g.user = found if (found and found.get("verified", 1)) else None
     g.user_keys = accounts.get_keys(g.user) if g.user else {}
 
     path = request.path
-    if path in OPEN_PATHS or path.startswith(("/static/", "/verify/")):
+    if path in OPEN_PATHS or path.startswith(("/static/", "/verify/", "/reset/")):
         return None
     if g.user is None:
         if request.method == "GET" and not path.startswith(("/me/", "/download/")):
@@ -488,6 +490,7 @@ def signup_allowed():
 def start_session(user):
     session.clear()
     session["uid"] = user["id"]
+    session["pw"] = user["password_hash"][-12:]   # changing the password logs out every other device
     session.permanent = True
     csrf_token()
 
@@ -610,7 +613,8 @@ def login():
                 start_session(user)
                 return redirect("/")
             error = "That email and password do not match."
-    return render_template("auth.html", mode="login", error=error, form=form, csrf=csrf_token(), google=google_ready())
+    return render_template("auth.html", mode="login", error=error, form=form, csrf=csrf_token(), google=google_ready(),
+                           can_reset=confirm.confirm_ready())
 
 
 # ---------- Log in with Google ----------
@@ -844,6 +848,7 @@ def my_password():
     error = accounts.change_password(g.user["id"], str(data.get("old", "")), str(data.get("new", "")))
     if error:
         return jsonify({"error": error}), 400
+    session["pw"] = accounts.get_user(g.user["id"])["password_hash"][-12:]   # stay logged in here
     return jsonify({"changed": True})
 
 
@@ -872,7 +877,7 @@ def site_root():
 
 def send_confirm_link(user):
     """Emails the confirm link. Returns True when it was sent."""
-    sent = confirm.send_confirm(user["email"], site_root() + "verify/" + confirm.make_token(user))
+    sent = confirm.send_link(user["email"], site_root() + "verify/" + confirm.make_token(user))
     if not sent:
         accounts.log_event("error", "confirmation email was not sent")
     return sent
@@ -891,7 +896,7 @@ def resend_confirm():
     email = session.get("pending", "")
     if not email or request.form.get("csrf") != session.get("csrf"):
         return redirect("/login")
-    if not resend_allowed():
+    if not few_enough("resend:" + visitor_id(), 5):
         return render_template("check_email.html", email=email, sent=True, csrf=csrf_token(),
                                error="Too many emails asked for. Please wait an hour.")
     user = accounts.find_by_email(email)
@@ -914,13 +919,64 @@ def verify_email(token):
     return redirect("/welcome")
 
 
-def resend_allowed():
-    """At most 5 'send it again' clicks an hour from one internet address."""
+# ---------- Forgot password ----------
+
+def auth_page(mode, error="", email=""):
+    return render_template("auth.html", mode=mode, error=error, form={"email": email}, csrf=csrf_token(), google=False)
+
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot_password():
+    if not confirm.confirm_ready():
+        return redirect("/login")
+    if request.method == "GET":
+        return auth_page("forgot")
+    email = accounts.clean_email(request.form.get("email", ""))
+    if request.form.get("csrf") != session.get("csrf"):
+        return auth_page("forgot", "Please try again.", email)
+    if not accounts.valid_email(email):
+        return auth_page("forgot", "Please enter a valid email address.", email)
+    if not few_enough("resend:" + visitor_id(), 5):
+        return auth_page("forgot", "Too many emails asked for. Please wait an hour.", email)
+    user = accounts.find_by_email(email)
+    if user and few_enough("resend:to:" + email, 3):
+        link = site_root() + "reset/" + confirm.make_token(user, "reset")
+        threading.Thread(target=send_reset, args=(email, link), daemon=True).start()
+    # The same page, just as fast, whether or not there is an account: nobody can use this to find out who has one
+    return auth_page("sent", email=email)
+
+
+def send_reset(email, link):
+    if not confirm.send_link(email, link, "reset"):
+        accounts.log_event("error", "forgot password email was not sent")
+
+
+@app.route("/reset/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    user = confirm.read_token(token, "reset")
+    if user is None:
+        return auth_page("forgot", "That link has already been used or has run out. Ask for a new one here.")
+    if request.method == "GET":
+        return auth_page("reset")
+    new = request.form.get("password", "")
+    if request.form.get("csrf") != session.get("csrf"):
+        return auth_page("reset", "Please try again.")
+    if new != request.form.get("password2", ""):
+        return auth_page("reset", "The two passwords are different.")
+    error = accounts.reset_password(user["id"], new)
+    if error:
+        return auth_page("reset", error)
+    user = accounts.get_user(user["id"])
+    start_session(user)
+    return redirect("/" if user["onboarded"] else "/welcome")
+
+
+def few_enough(key, most):
+    """True while this was done fewer than `most` times in the last hour. Stops people sending lots of emails."""
     now = time.time()
-    key = "resend:" + visitor_id()
     with usage_lock:
         times = [t for t in usage.get(key, []) if now - t < 60 * 60]
-        if len(times) >= 5:
+        if len(times) >= most:
             return False
         usage[key] = times + [now]
         save_usage()
