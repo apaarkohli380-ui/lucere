@@ -22,7 +22,7 @@ import ai
 import features
 
 MAKE_ACTIONS = ("image", "slides", "report", "notes", "flashcards", "quiz", "summary")
-ACTIONS = MAKE_ACTIONS + ("chat", "agent", "code", "email", "export", "revise")
+ACTIONS = MAKE_ACTIONS + ("chat", "agent", "code", "export", "revise")
 
 # Words people use for each kind of file
 FORMATS = {
@@ -82,7 +82,7 @@ TOOL_HINT = re.compile(
     r"\b(slides?|slideshow|presentations?|ppts?|pptx|power ?points?|deck|reports?|essays?|documents?|docs?|docx|pdfs?|word|excel|xlsx?|"
     r"spreadsheets?|articles?|notes?|cheat ?sheets?|flash ?cards?|cards|quiz(zes)?|mcqs?|test me|questions|worksheet|summary|summari[sz]e|"
     r"images?|pictures?|pics?|photos?|posters?|logos?|wallpapers?|drawings?|illustrations?|banners?|icons?|draw|paint|sketch|"
-    r"e-?mails?|mail|inbox|gmail|calendar|remind|event|schedule|research|compare|then|"
+    r"calendar|remind|event|schedule|research|compare|then|"
     r"code|app|game|website|web ?page|program|python|html|javascript|calculator|build|make|create|design|generate|convert|turn|"
     r"prepare|write|send|plan|find|best|cheapest)\b", re.I)
 
@@ -184,8 +184,6 @@ def several_jobs(text):
             jobs.add("research")
         if re.search(r"\b(remind me|calendar)\b", part, re.I):
             jobs.add("calendar")
-        if re.search(r"\b(e-?mail|mail) (it|this|that|them|to|my|the)\b", part, re.I):
-            jobs.add("email")
         if features.wants_image(part.strip(), []):
             jobs.add("image")
             continue
@@ -206,7 +204,7 @@ def needs_search(text):
 
 def answer(action, message, **more):
     result = {"action": action, "topic": message.strip()[:600], "search": False, "format": "", "target": None,
-              "change": "", "to": "", "about": "", "why": "rules"}
+              "change": "", "why": "rules"}
     result.update(more)
     return result
 
@@ -284,10 +282,10 @@ ROUTER_RULES = (
     "notes, flashcards, quiz: NEW study material. summary: summarise a text or something from the list.\n"
     "agent: choose it yourself when ONE answer or ONE tool cannot finish the job well, even if the person never says 'agent': "
     "research and then make something, two or more different things to make, checking many sources before deciding, "
-    "planning something that needs live facts (a trip, a purchase), or working with the inbox or calendar. "
+    "planning something that needs live facts (a trip, a purchase), or working with the calendar. "
     "Never for a normal question, or for making one single thing.\n"
     "code: programming, or building a game, app, website or anything interactive.\n"
-    "email: write or send one email. Set to (a name or address) and about (what it should say).\n"
+    "Writing an email or a message is chat: Lucere writes the text in the answer. It cannot send email.\n"
     "FIELDS\n"
     "topic: the request rewritten as one complete, typo-free instruction that makes sense on its own. Replace words like "
     "'it', 'this' or 'that' with what they mean in the chat. Keep every detail the person gave (numbers, class, language, style).\n"
@@ -349,8 +347,7 @@ def check_decision(raw, message, things):
                     topic=str(raw.get("topic") or message).strip()[:600],
                     search=raw.get("search") is True or needs_search(text),
                     format=file_type, target=target["n"] if target else None,
-                    change=str(raw.get("change") or message).strip()[:1500],
-                    to=str(raw.get("to") or "").strip()[:120], about=str(raw.get("about") or "").strip()[:2000])
+                    change=str(raw.get("change") or message).strip()[:1500])
     chat = answer("chat", message, search=result["search"], why="checked")
 
     if action != "chat" and (REFUSED.search(text) or SMALL_TALK.match(text)):
@@ -385,12 +382,9 @@ def check_decision(raw, message, things):
         return result
 
     if action == "agent":
-        steps = several_jobs(text) or re.search(r"\b(research|plan (a|my|our|the)|compare|best .+ (under|for|near)|then|after that|inbox|e-?mails|calendar|remind|schedule|compare|find .+ and|and (then )?"
-                          r"(make|create|write|build|send|draft|email|turn|put|save|give))\b", text, re.I)
+        steps = several_jobs(text) or re.search(r"\b(research|plan (a|my|our|the)|compare|best .+ (under|for|near)|then|after that|calendar|remind|schedule|compare|find .+ and|and (then )?"
+                          r"(make|create|write|build|send|draft|turn|put|save|give))\b", text, re.I)
         return result if steps and not is_question(text) else chat
-
-    if action == "email":
-        return result if re.search(r"\b(e-?mail|mail|gmail|send|write to|message|reply)\b|@", text, re.I) else chat
 
     return result   # chat or code
 

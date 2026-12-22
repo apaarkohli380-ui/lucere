@@ -49,8 +49,9 @@ const GUIDES = {
         { kind: "page", title: "Workers AI", hit: "Use REST API" }, { kind: "page", title: "REST API", hit: "Create a Workers AI API Token" },
         { kind: "dialog", title: "Workers AI token", field: "Already filled in", hit: "Create API Token" }, { kind: "dialog", title: "Your new token", field: "••••••••••••••••", hit: "Copy API Token" },
         { kind: "paste", hit: "Paste token" }] },
-      { text: "Copy the **Account ID** from the same page. Paste that too.", do: "paste", play: [
-        { kind: "dialog", title: "Account ID", field: "4f8a••••••••••••", hit: "Copy" }, { kind: "paste", hit: "Paste Account ID" }] },
+      { text: "Press **×** to close that box. Your **Account ID** is already on the page behind it. Copy it, paste it here.", do: "paste", play: [
+        { kind: "dialog", title: "Your new token", field: "Copied ✓", hit: "× Close" }, { kind: "dialog", title: "Account ID", field: "4f8a••••••••••••", hit: "Copy" },
+        { kind: "paste", hit: "Paste Account ID" }] },
     ],
   },
   tinyfish: {
@@ -278,7 +279,7 @@ async function connect(text) {
     const result = await post("/me/keys/connect", { service: id, text });
     if (now !== id) go(id);
     if (!result.ok) { say("bad", result.message); return; }
-    if (result.half) { watch(/token/i.test(result.message) ? 2 : 3); $("type-box").value = ""; say("ok", result.message); return; }
+    if (result.half) { watch(result.missing === "API token" ? 2 : 3); $("type-box").value = ""; say("ok", result.message); return; }
     const where = GUIDES[result.service] ? result.service : id;   // pasted a Groq key on the Google page? It still goes to the right place
     connected.add(where);
     drawPills();

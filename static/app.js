@@ -4,7 +4,7 @@
    4. Views, sidebar    5. Projects         6. Saved chats
    7. Showing messages  8. Composer         9. Sending (chat, agent)
    10. Making things    11. Library, docs   12. Flashcards
-   13. Quiz             14. Email           15. Start
+   13. Quiz             14. Start
    ===================================================================== */
 "use strict";
 
@@ -18,7 +18,7 @@ function newId() {
 
 /* Your account's saved data arrives with the page. Put it in this browser
    (replacing anything left here by someone else), then keep it in sync. */
-const SYNC_KEYS = ["lucere-chats", "lucere-projects", "lucere-library", "lucere-contacts",
+const SYNC_KEYS = ["lucere-chats", "lucere-projects", "lucere-library", 
                    "lucere-name", "lucere-mode", "lucere-search", "lucere-auto", "lucere-memory"];
 (function loadAccountData() {
   if (!window.LUCERE_DATA) return;
@@ -197,7 +197,7 @@ $("key-bar-close").addEventListener("click", () => { $("key-bar").hidden = true;
 /* ---------- 3. Settings and free trial ---------- */
 
 let userName = load("lucere-name", "");
-let serverInfo = { public: false, mail_ready: false, trial_left: null };
+let serverInfo = { public: false, trial_left: null };
 
 function showName() {
   $("user-name").textContent = userName || "Settings";
@@ -318,10 +318,10 @@ async function refreshInfo() {
 
 /* ---------- 4. Views and sidebar ---------- */
 
-const VIEWS = ["chat-view", "projects-view", "library-view", "doc-view", "cards-view", "quiz-view", "email-view"];
+const VIEWS = ["chat-view", "projects-view", "library-view", "doc-view", "cards-view", "quiz-view"];
 const VIEW_TITLES = {
   "chat-view": "Chat", "projects-view": "Projects", "library-view": "Library", "doc-view": "Library",
-  "cards-view": "Flashcards", "quiz-view": "Quiz", "email-view": "Email",
+  "cards-view": "Flashcards", "quiz-view": "Quiz",
 };
 const SPACE_NAMES = { chat: "Chat", study: "Study space", code: "Code space", agent: "Agent" };
 let currentView = "chat-view";
@@ -352,7 +352,6 @@ $("backdrop").addEventListener("click", closeSidebar);
 
 $("side-projects").addEventListener("click", () => { renderProjects(); showProjectList(); showView("projects-view"); });
 $("side-library").addEventListener("click", () => { renderLibrary(); showView("library-view"); });
-$("side-email").addEventListener("click", openEmail);
 // Opening Agent, Study space or Code space from the side always starts a fresh chat there
 document.querySelectorAll(".nav-item[data-space]").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -1108,7 +1107,7 @@ function javascriptRunnerPage(code) {
 }
 
 const FORMAT_NAMES = { docx: "Word file", pdf: "PDF", pptx: "PowerPoint", xlsx: "Excel file" };
-const STEP_ICONS = { search: "🔍", image: "🖼️", doc: "📄", cards: "🗂️", quiz: "❓", calendar: "📅", mail: "✉️" };
+const STEP_ICONS = { search: "🔍", image: "🖼️", doc: "📄", cards: "🗂️", quiz: "❓", calendar: "📅" };
 const TYPE_NAMES = {
   notes: "Study notes", summary: "Summary", flashcards: "Flashcards", quiz: "Quiz",
   slides: "Slides", report: "Report", document: "Document",
@@ -1139,7 +1138,6 @@ function fillAiBubble(el, text, extra) {
 
   (extra.docs || []).forEach((ref) => el.append(docCard(ref)));
   (extra.files || []).forEach((file) => el.append(fileCard(file)));
-  (extra.drafts || []).forEach((draft) => el.append(draftCard(draft)));
 
   // Several images were asked for: they are made one at a time
   if (Array.isArray(extra.nextImages) && extra.nextImages.length) {
@@ -1196,7 +1194,7 @@ function fillAiBubble(el, text, extra) {
     el.append(note);
   }
 
-  const madeSomething = (extra.docs || []).length || (extra.files || []).length || (extra.drafts || []).length || images.length;
+  const madeSomething = (extra.docs || []).length || (extra.files || []).length || images.length;
   if (!madeSomething && text) el.append(answerActions(text));
 }
 
@@ -1409,78 +1407,6 @@ function fileCard(file) {
   return card;
 }
 
-// An email you can edit and send right in the chat. Nothing is sent until you confirm.
-function draftCard(draft) {
-  const card = document.createElement("div");
-  card.className = "out-card draft-card";
-  card.innerHTML =
-    '<span class="tag">Email · not sent yet</span>' +
-    '<label class="mini-field">To <input type="email" class="d-to" placeholder="name@example.com"></label>' +
-    '<div class="ask-details hidden"><label class="mini-field">What should the email say?' +
-    '<textarea class="d-about" rows="2" placeholder="For example: I\'ll be 10 minutes late to the meeting tomorrow"></textarea></label>' +
-    '<div class="row-buttons"><button class="pill active d-write">Write it</button></div></div>' +
-    '<div class="draft-fields"><label class="mini-field">Subject <input class="d-subject"></label>' +
-    '<label class="mini-field">Message <textarea class="d-body" rows="7"></textarea></label>' +
-    '<div class="row-buttons"><button class="pill active d-send">Send…</button>' +
-    '<button class="pill d-mail">Open in mail app</button><button class="pill d-copy">Copy</button></div></div>';
-  const q = (sel) => card.querySelector(sel);
-  q(".d-to").value = draft.to || "";
-  q(".d-subject").value = draft.subject || "";
-  q(".d-body").value = draft.body || "";
-  if (draft.needs_details && !draft.body) {
-    q(".ask-details").classList.remove("hidden");
-    q(".draft-fields").classList.add("hidden");
-  }
-  const current = () => ({ to: q(".d-to").value.trim(), subject: q(".d-subject").value, body: q(".d-body").value, reply_to_id: draft.reply_to_id || "" });
-
-  q(".d-write").addEventListener("click", async () => {
-    const btn = q(".d-write");
-    const about = q(".d-about").value.trim();
-    if (!about) { toast("Say what the email should be about."); return; }
-    btn.disabled = true;
-    btn.textContent = "Writing…";
-    try {
-      const data = await api("/email/draft", { kind: "new", wish: about + (draft.to_name ? " (The email is to " + draft.to_name + ".)" : ""), tone: "friendly" });
-      q(".d-subject").value = data.subject;
-      q(".d-body").value = data.body;
-      q(".ask-details").classList.add("hidden");
-      q(".draft-fields").classList.remove("hidden");
-    } catch (err) {
-      toast(errorText(err));
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "Write it";
-      refreshInfo();
-    }
-  });
-  q(".d-send").addEventListener("click", () => confirmAndSend(current(), (sent) => {
-    if (!sent) return;
-    q(".tag").textContent = "Email · sent to " + sent.to;
-    card.querySelectorAll("input, textarea, .d-send").forEach((el) => { el.disabled = true; });
-  }));
-  q(".d-mail").addEventListener("click", () => openInMailApp(current()));
-  q(".d-copy").addEventListener("click", () => {
-    const d = current();
-    navigator.clipboard.writeText("Subject: " + d.subject + "\n\n" + d.body).then(() => toast("Draft copied.")).catch(() => toast("Could not copy."));
-  });
-  return card;
-}
-
-// Remember addresses you send to, so "email Vijesh" finds him next time
-let contacts = load("lucere-contacts", {});
-function rememberContact(name, address) {
-  if (!address || !/@/.test(address)) return;
-  const key = (name || address.split("@")[0]).trim().toLowerCase().slice(0, 60);
-  contacts[key] = address;
-  store("lucere-contacts", contacts);
-}
-
-function openInMailApp(d) {
-  const link = "mailto:" + encodeURIComponent(d.to) + "?subject=" + encodeURIComponent(d.subject) + "&body=" + encodeURIComponent(d.body);
-  if (link.length > 1900) toast("Long email: if it is cut short in your mail app, use Copy instead.");
-  window.location.href = link;
-}
-
 /* ---------- 8. Composer ---------- */
 
 let currentMode = load("lucere-mode", "normal");
@@ -1494,7 +1420,7 @@ const SPACE_TEXT = {
   chat: "Ask anything: daily questions, writing, maths, code or studies.",
   study: "Pick a study tool below, then type a topic or attach your notes.",
   code: "Paste code or ask a coding question. Web pages you make can be previewed right here.",
-  agent: "Give Lucere a task. It plans the steps and uses tools: web search, documents, images, calendar and email.",
+  agent: "Give Lucere a task. It plans the steps and uses tools: web search, documents, images and calendar.",
 };
 const SPACE_PLACEHOLDERS = {
   chat: DEFAULT_PLACEHOLDER,
@@ -1796,7 +1722,7 @@ function chatThings() {
       found.push({ kind: doc.type === "document" ? "report" : doc.type, title: doc.title, asked, doc, body: doc.body });
     });
     (m.images || []).slice(-1).forEach((url) => found.push({ kind: "image", title: (m.context || asked || "image").replace(/^.*?description: /, "").slice(0, 110), asked, url, made: m.context || "" }));
-    if (docs.length || (m.images || []).length || (m.drafts || []).length) return;
+    if (docs.length || (m.images || []).length) return;
     if (/```/.test(m.text)) found.push({ kind: "code", title: asked.slice(0, 80) || "code", asked, body: m.text });
     else if (m.text.length > 350) found.push({ kind: "answer", title: answerTitle(m.text, asked), asked, body: cleanAnswer(m.text) });
   });
@@ -1965,7 +1891,6 @@ async function smartSend(text) {
       });
     case "agent": return runAgent(text, true);
     case "code": return sendChat(text, { space: "code", decided: true });
-    case "email": return composeEmail(text, decision.to || "", decision.about || "");
   }
   return sendChat(text, { search: searchOn || decision.search === true, decided: true });
 }
@@ -2205,7 +2130,7 @@ async function runAgent(text, auto) {
     });
     const extra = {
       auto: !!auto, plan: out.plan || [], seconds: Math.round((Date.now() - started) / 1000), steps: out.steps || [], sources: out.sources || [], images: out.images || [],
-      docs, drafts: out.drafts || [], files, note: out.note || "",
+      docs, files, note: out.note || "",
     };
     fillAiBubble(thinking.el, data.reply, extra);
     const madeDocs = docs.map((ref) => library.find((d) => d.id === ref.id)).filter(Boolean);
@@ -2217,35 +2142,6 @@ async function runAgent(text, auto) {
     steps.forEach((step) => { if (step.state === "running") step.state = "failed"; });
     live.innerHTML = "";
     if (steps.length) live.append(stepsList([], steps, false)); else live.remove();
-    showError(thinking, err);
-    restoreText(text);
-  } finally {
-    setBusy(false);
-    scrollToBottom();
-    refreshInfo();
-  }
-}
-
-// "Email Vijesh saying …": a ready draft right in the chat
-async function composeEmail(text, to, about) {
-  box.value = "";
-  clearAttachment();
-  setChatting(true);
-  addUserBubble(text);
-  const thinking = startThinking(about ? "Writing your email" : "Getting an email ready");
-  setBusy(true);
-  try {
-    const data = await api("/email/compose", { to, about, contacts });
-    thinking.done();
-    let caption;
-    if (data.needs_details) caption = "Sure. What should the email " + (to ? "to " + to + " " : "") + "say?";
-    else caption = "Here is your email" + (to ? " to " + to : "") + ". Check it, then press Send.";
-    if (to && !data.to) caption += " I couldn't find " + to + "'s email address, so please type it in To.";
-    const draft = { to: data.to, to_name: to, subject: data.subject, body: data.body, needs_details: data.needs_details };
-    fillAiBubble(thinking.el, caption, { drafts: [draft] });
-    rememberExchange({ role: "user", text }, { role: "model", text: caption, drafts: [draft],
-      context: caption + (data.body ? "\nDraft subject: " + data.subject + "\nDraft:\n" + data.body : "") }, "Email to " + (to || "someone"));
-  } catch (err) {
     showError(thinking, err);
     restoreText(text);
   } finally {
@@ -2731,218 +2627,7 @@ $("quiz-next").addEventListener("click", () => {
 
 $("quiz-retry").addEventListener("click", () => openQuiz(game.doc));
 
-/* ---------- 14. Email ---------- */
-
-let emailKind = "inbox";
-let replyMessageId = "";    // keeps replies in the same email thread
-let openEmailData = null;
-
-function openEmail() {
-  showView("email-view");
-  showEmailTab(emailKind);
-}
-
-function showEmailTab(kind) {
-  emailKind = kind;
-  document.querySelectorAll("#email-tabs .tab").forEach((t) => t.classList.toggle("active", t.dataset.kind === kind));
-  $("inbox-panel").classList.toggle("hidden", kind !== "inbox");
-  $("email-form").classList.toggle("hidden", kind === "inbox");
-  $("received-wrap").classList.toggle("hidden", kind !== "reply");
-  $("email-wish").placeholder = kind === "reply"
-    ? "For example: say yes, and ask if Thursday works"
-    : "For example: ask my teacher for an extension on the science project";
-  if (kind === "inbox") {
-    $("mail-setup").classList.toggle("hidden", serverInfo.mail_ready);
-    $("mail-ready").classList.toggle("hidden", !serverInfo.mail_ready);
-    if (serverInfo.mail_ready && !$("inbox-list").children.length) loadInbox();
-  }
-  if (kind === "new") replyMessageId = "";
-}
-
-$("email-tabs").addEventListener("click", (e) => {
-  const tab = e.target.closest("[data-kind]");
-  if (tab) showEmailTab(tab.dataset.kind);
-});
-
-async function loadInbox() {
-  const list = $("inbox-list");
-  $("email-open").classList.add("hidden");
-  list.classList.remove("hidden");
-  list.innerHTML = '<p class="empty-line">Opening your inbox…</p>';
-  try {
-    const data = await api("/email/list" + ($("inbox-unread").checked ? "?unread=1" : ""));
-    list.innerHTML = "";
-    if (!data.emails.length) {
-      list.innerHTML = '<p class="empty-line">No emails here.</p>';
-      return;
-    }
-    data.emails.forEach((mail) => {
-      const row = document.createElement("button");
-      row.className = "list-row";
-      row.innerHTML = '<span class="main-text"><strong></strong><span class="line"></span></span><span class="when"></span>';
-      row.querySelector("strong").textContent = mail.subject;
-      row.querySelector(".line").textContent = mail.from;
-      row.querySelector(".when").textContent = mail.date.replace(/\s\+\d{4}.*$/, "").slice(0, 22);
-      row.addEventListener("click", () => openOneEmail(mail.id));
-      list.append(row);
-    });
-  } catch (err) {
-    list.innerHTML = "";
-    const p = document.createElement("p");
-    p.className = "empty-line";
-    p.textContent = errorText(err);
-    list.append(p);
-  }
-}
-
-$("inbox-load").addEventListener("click", loadInbox);
-$("inbox-unread").addEventListener("change", loadInbox);
-
-async function openOneEmail(id) {
-  try {
-    openEmailData = await api("/email/read/" + encodeURIComponent(id));
-  } catch (err) {
-    toast(errorText(err));
-    return;
-  }
-  $("inbox-list").classList.add("hidden");
-  $("email-open").classList.remove("hidden");
-  $("open-subject").textContent = openEmailData.subject;
-  $("open-from").textContent = openEmailData.from + " · " + openEmailData.date;
-  $("open-body").textContent = openEmailData.body || "(This email has no text.)";
-  $("open-summary").classList.add("hidden");
-}
-
-$("email-close").addEventListener("click", () => {
-  $("email-open").classList.add("hidden");
-  $("inbox-list").classList.remove("hidden");
-});
-
-$("email-summary").addEventListener("click", async (e) => {
-  if (!openEmailData || busy) return;
-  const btn = e.currentTarget;
-  btn.disabled = true;
-  btn.textContent = "Summarising…";
-  try {
-    const data = await api("/study", { action: "summary", topic: openEmailData.subject, source: openEmailData.body });
-    const box2 = $("open-summary");
-    box2.innerHTML = formatReply(data.body);
-    drawMaths(box2);
-    box2.classList.remove("hidden");
-  } catch (err) {
-    toast(errorText(err));
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Summarise";
-    refreshInfo();
-  }
-});
-
-$("email-reply").addEventListener("click", () => {
-  if (!openEmailData) return;
-  $("draft-cancel").click();   // never mix an old draft into this reply
-  $("email-wish").value = "";
-  showEmailTab("reply");
-  replyMessageId = openEmailData.message_id || "";
-  $("email-received").value = "From: " + openEmailData.from + "\nSubject: " + openEmailData.subject + "\n\n" + openEmailData.body;
-  $("draft-to").value = openEmailData.reply_to || "";
-  $("email-wish").focus();
-});
-
-$("email-draft").addEventListener("click", async () => {
-  const btn = $("email-draft");
-  if (busy) return;
-  btn.disabled = true;
-  btn.textContent = "Writing…";
-  setBusy(true);
-  try {
-    const data = await api("/email/draft", {
-      kind: emailKind,
-      email: $("email-received").value,
-      wish: $("email-wish").value,
-      tone: $("email-tone").value,
-    });
-    let subject = data.subject;
-    if (emailKind === "reply" && openEmailData && !subject) subject = "Re: " + openEmailData.subject;
-    $("draft-subject").value = subject;
-    $("draft-body").value = data.body;
-    $("email-result").classList.remove("hidden");
-    $("email-result").scrollIntoView({ behavior: "smooth", block: "start" });
-  } catch (err) {
-    toast(errorText(err));
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Write draft";
-    setBusy(false);
-    refreshInfo();
-  }
-});
-
-// A draft from the agent opens here, ready to check and send
-function openDraft(draft) {
-  showView("email-view");
-  showEmailTab("new");
-  replyMessageId = draft.reply_to_id || "";
-  $("draft-to").value = draft.to || "";
-  $("draft-subject").value = draft.subject || "";
-  $("draft-body").value = draft.body || "";
-  $("email-result").classList.remove("hidden");
-  $("email-result").scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-// Sending: always shows exactly what will be sent and waits for "Send now"
-let pendingSend = null;   // { draft, done }
-
-function confirmAndSend(draft, done) {
-  if (!serverInfo.mail_ready) {
-    toast("To send from Lucere, connect your inbox first (Email → Inbox). Or use Open in mail app.", 5000);
-    return;
-  }
-  if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(draft.to)) { toast("Please enter one valid email address in To."); return; }
-  if (!draft.body.trim()) { toast("The message is empty."); return; }
-  $("send-to").textContent = draft.to;
-  $("send-subject").textContent = draft.subject || "(no subject)";
-  $("send-body").textContent = draft.body;
-  pendingSend = { draft, done };
-  $("send-dialog").showModal();
-}
-
-$("send-dialog").addEventListener("close", async () => {
-  const job = pendingSend;
-  pendingSend = null;
-  if (!job || $("send-dialog").returnValue !== "send") return;
-  try {
-    await api("/email/send", Object.assign({ approved: true }, job.draft));
-    toast("Email sent.");
-    rememberContact(job.draft.to_name || "", job.draft.to);
-    job.done(job.draft);
-  } catch (err) {
-    toast(errorText(err));
-    job.done(null);
-  }
-});
-
-$("draft-send").addEventListener("click", () => {
-  const draft = { to: $("draft-to").value.trim(), subject: $("draft-subject").value, body: $("draft-body").value, reply_to_id: replyMessageId };
-  confirmAndSend(draft, (sent) => { if (sent) $("draft-cancel").click(); });
-});
-
-$("draft-mailapp").addEventListener("click", () => openInMailApp({ to: $("draft-to").value.trim(), subject: $("draft-subject").value, body: $("draft-body").value }));
-
-$("draft-copy").addEventListener("click", () => {
-  const text = "Subject: " + $("draft-subject").value + "\n\n" + $("draft-body").value;
-  navigator.clipboard.writeText(text).then(() => toast("Draft copied.")).catch(() => toast("Could not copy."));
-});
-
-$("draft-cancel").addEventListener("click", () => {
-  $("email-result").classList.add("hidden");
-  $("draft-subject").value = "";
-  $("draft-body").value = "";
-  $("draft-to").value = "";
-  replyMessageId = "";
-});
-
-/* ---------- 15. Start ---------- */
+/* ---------- 14. Start ---------- */
 
 setTheme(root.dataset.theme || "light");
 showName();
@@ -2967,3 +2652,9 @@ refreshInfo();
   }
 })();
 box.focus();
+
+// iPad and iPhone push the page up to show the keyboard. When the keyboard closes, put it back.
+document.addEventListener("focusout", () => setTimeout(() => {
+  const el = document.activeElement;
+  if (!el || !el.matches("input, textarea, select, [contenteditable]")) window.scrollTo(0, 0);
+}, 60));

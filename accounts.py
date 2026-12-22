@@ -13,6 +13,7 @@ because free hosts wipe their files whenever they go to sleep.
 """
 
 import os
+import re
 import json
 import time
 import base64
@@ -168,8 +169,7 @@ def clean_email(value):
 
 
 def valid_email(value):
-    parts = value.split("@")
-    return len(parts) == 2 and parts[0] and "." in parts[1] and " " not in value
+    return bool(re.fullmatch(r"[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+", value))
 
 
 def create_user(email, password, name, verified=1):

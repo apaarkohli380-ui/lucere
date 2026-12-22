@@ -3,7 +3,7 @@ Lucere - the main server file.
 
 The other files:
   ai.py        - talking to AI models, with fallbacks (model plans and rules)
-  features.py  - web search, images, study tools, documents, email, calendar
+  features.py  - web search, images, study tools, documents, calendar
   agent.py     - the agent that plans a task and uses tools
   exports.py   - Word, PDF, PowerPoint and Excel files, and reading uploads
   accounts.py  - sign up, log in, locked API keys, synced chats
@@ -97,8 +97,10 @@ def save_usage():
 
 def visitor_id():
     """The visitor's real internet address.
-    Hosts like Render and Cloudflare ADD the real address at the END of X-Forwarded-For,
-    so we use the last one. (The first ones can be faked by the visitor.)"""
+    On Render every visit passes through Cloudflare, which writes the real address in CF-Connecting-IP
+    (a visitor cannot fake it there). On other hosts we use the last address in X-Forwarded-For."""
+    if os.getenv("RENDER") and request.headers.get("CF-Connecting-IP"):
+        return request.headers["CF-Connecting-IP"].strip()[:64]
     forwarded = request.headers.get("X-Forwarded-For", "")
     if forwarded:
         return forwarded.split(",")[-1].strip()[:64]
@@ -304,7 +306,7 @@ def load_user():
     if path in OPEN_PATHS or path.startswith(("/static/", "/verify/")):
         return None
     if g.user is None:
-        if request.method == "GET" and not path.startswith(("/email/", "/me/", "/download/")):
+        if request.method == "GET" and not path.startswith(("/me/", "/download/")):
             return redirect("/login")
         return jsonify({"error": "Please log in again.", "code": "login"}), 401
     # Requests from Lucere's own page carry this header; other websites cannot add it
@@ -317,7 +319,7 @@ def load_user():
 @app.before_request
 def protect_local_lucere():
     """On your own computer, only answer pages opened at localhost.
-    This stops other websites from talking to your Lucere (and your email)."""
+    This stops other websites from talking to your Lucere."""
     if ai.public_mode():
         return None
     host = request.host.split(":")[0]
@@ -349,6 +351,17 @@ def busy_error():
 
 def needs_key(service, what):
     return jsonify({"error": f"{what} needs a free {service} key.", "code": "add_key"}), 400
+
+
+@app.after_request
+def safety_headers(response):
+    """Tell browsers to be strict with our pages."""
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"            # other websites cannot show Lucere inside theirs
+    response.headers["X-Content-Type-Options"] = "nosniff"        # files are only what we say they are
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"   # links never leak a full address
+    if ai.public_mode():
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"    # always use https
+    return response
 
 
 @app.after_request
@@ -560,6 +573,8 @@ def signup():
             error = "The two passwords are different."
         elif ai.public_mode() and not signup_allowed():
             error = "Too many new accounts from here. Please try again in an hour."
+        elif ADMIN_EMAIL and accounts.clean_email(form["email"]) == ADMIN_EMAIL and not confirm.confirm_ready():
+            error = "This email needs to be confirmed. Please use Continue with Google."   # nobody can pretend to be the owner
         else:
             user, error = accounts.create_user(form["email"], request.form.get("password", ""), form["name"],
                                                verified=0 if confirm.confirm_ready() else 1)
@@ -787,8 +802,9 @@ def connect_key():
         if not token or not account:   # one half is here: keep it and ask for the other half
             accounts.save_keys(g.user["id"], keys)
             missing = "API token" if not token else "Account ID"
-            return jsonify({"ok": True, "half": True, "service": "cloudflare",
-                            "message": f"Got it. Now copy the {missing} from the same page and press Paste again."})
+            return jsonify({"ok": True, "half": True, "service": "cloudflare", "missing": missing,
+                            "message": "Got it. Now press × on the token box in Cloudflare, copy the Account ID on the page behind it, and press Paste again."
+                                       if missing == "Account ID" else "Got it. Now copy the API token and press Paste again."})
         name, value = "CLOUDFLARE_API_TOKEN", token
     else:
         name, value = next(iter(found.items()))
@@ -968,7 +984,6 @@ def info():
         "trial_limit": TRIAL_MESSAGES,
         "trial_left": trial_left(),
         "own_keys": ai.has_own_keys(),
-        "mail_ready": features.mail_ready(),
         "search_limit": SEARCH_LIMIT,
     })
 
@@ -1316,94 +1331,7 @@ def run_agent():
 
 
 # ======================================================================
-# 8. EMAIL - only on your own computer, never online
-# ======================================================================
-
-@app.route("/email/draft", methods=["POST"])
-def email_draft():
-    data = get_data()
-    kind = data.get("kind", "new")
-    received = str(data.get("email", "")).strip()
-    wish = str(data.get("wish", "")).strip()[:3000]
-    if kind == "reply" and not received:
-        return jsonify({"error": "Please paste or open the email you want to reply to."}), 400
-    if kind != "reply" and not wish:
-        return jsonify({"error": "Please say what the email is about."}), 400
-    blocked = use_trial()
-    if blocked:
-        return blocked
-    subject, body = features.draft_email(kind, received, wish, data.get("tone", "friendly"))
-    if body is None:
-        return busy_error()
-    return jsonify({"subject": subject, "body": body})
-
-
-@app.route("/email/compose", methods=["POST"])
-def email_compose():
-    """From a chat message like 'email Vijesh saying I'll be late': find the address and write a draft."""
-    data = get_data()
-    to = str(data.get("to", "")).strip()[:120]
-    about = str(data.get("about", "")).strip()[:3000]
-    contacts = data.get("contacts") if isinstance(data.get("contacts"), dict) else {}
-
-    address = to if "@" in to else ""
-    if not address and to:
-        for name, known in contacts.items():
-            if isinstance(known, str) and to.lower() in str(name).lower():
-                address = known
-                break
-    if not address and to:
-        address = features.find_contact(to)
-
-    result = {"to_name": to, "to": address, "subject": "", "body": "", "needs_details": not about,
-              "mail_ready": features.mail_ready()}
-    if about:
-        blocked = use_trial()
-        if blocked:
-            return blocked
-        wish = about + (" (The email is to " + to + ".)" if to else "")
-        subject, body = features.draft_email("new", "", wish, data.get("tone", "friendly"))
-        if body is None:
-            return busy_error()
-        result["subject"] = subject
-        result["body"] = body
-    return jsonify(result)
-
-
-@app.route("/email/list")
-def email_list():
-    emails, error = features.list_emails(limit=20, unread_only=request.args.get("unread") == "1")
-    if error:
-        return jsonify({"error": error}), 400
-    return jsonify({"emails": emails})
-
-
-@app.route("/email/read/<uid>")
-def email_read(uid):
-    found, error = features.read_email(uid)
-    if error:
-        return jsonify({"error": error}), 400
-    return jsonify(found)
-
-
-@app.route("/email/send", methods=["POST"])
-def email_send():
-    data = get_data()
-    if data.get("approved") is not True:
-        return jsonify({"error": "Sending needs your approval."}), 400
-    body = str(data.get("body", ""))
-    if not body.strip():
-        return jsonify({"error": "The message is empty."}), 400
-    error = features.send_email(str(data.get("to", "")), str(data.get("subject", "")),
-                                body[:50000], str(data.get("reply_to_id", ""))[:300])
-    if error:
-        return jsonify({"error": error}), 400
-    print(f"Email sent to {data.get('to')} after approval")
-    return jsonify({"sent": True})
-
-
-# ======================================================================
-# 9. FILES - reading uploads, making downloads
+# 8. FILES - reading uploads, making downloads
 # ======================================================================
 
 @app.route("/read-file", methods=["POST"])

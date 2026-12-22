@@ -14,8 +14,7 @@ People bring their own free API keys, so it costs nothing to run.
 | **Documents** | Make slides and reports. Preview them as pages or slides, ask Lucere to change any part (with Undo), and download as Word, PDF, PowerPoint or Excel. |
 | **Study space** | Study notes, flashcards, quizzes with scores, summaries. Works from a topic, pasted notes, or an attached PDF, Word or PowerPoint file. |
 | **Code space** | Coding help. Web pages Lucere writes get a **Preview** button that runs them safely in the chat. |
-| **Agent** | Give it a task ("research X and make me slides"). It plans the steps and uses tools: web search, documents, images, flashcards, quizzes, calendar events, and email drafts. |
-| **Email** | Read your Gmail inbox, summarise emails, draft replies, and send, only after you check the email and press **Send now**. Works only on your own computer. |
+| **Agent** | Give it a task ("research X and make me slides"). It plans the steps and uses tools: web search, documents, images, flashcards, quizzes, and calendar events. |
 | **Projects** | Group chats and give Lucere instructions it follows in every chat of the project. |
 | **Library** | Everything Lucere makes is saved here. |
 | **Settings** | Your name, your own keys, and "Delete all my data". |
@@ -46,7 +45,7 @@ The plans are at the top of `ai.py`, so they are easy to change.
 | `app.py` | The routes: the addresses the page talks to. Also the free-trial and search limits. |
 | `ai.py` | Talking to the AI models: keys, model plans, rules, fallbacks. |
 | `brain.py` | Judgement: which tool fits a message (rules first, then a strong model, then a safety check), and memory. |
-| `features.py` | Web search, images, study tools, documents, email, calendar. |
+| `features.py` | Web search, images, study tools, documents, calendar. |
 | `agent.py` | The agent: plans a task and uses tools. |
 | `exports.py` | Word, PDF, PowerPoint and Excel files, and reading uploads. |
 | `accounts.py` | Accounts: passwords, locked (encrypted) keys, saved chats. Stored in `data/lucere.db`. |
@@ -71,7 +70,6 @@ Then open http://127.0.0.1:5001, press **Get started** and create your account. 
 
 **Optional: background removal.** Run `pip install rembg`. It downloads a model of about 170 MB the first time you use it.
 
-**Optional: email.** Turn on 2-Step Verification in your Google Account, create an app password at myaccount.google.com/apppasswords, and add `EMAIL_ADDRESS` and `EMAIL_APP_PASSWORD` to `.env`. Email never works online (`PUBLIC_MODE=1`), because it uses your own mailbox.
 
 ## Log in with Google (optional)
 
@@ -114,7 +112,7 @@ Good to know about Render's free plan:
 
 | Setting | Meaning |
 |---|---|
-| `PUBLIC_MODE=1` | Free trial on, email off, people's own keys used only for them. |
+| `PUBLIC_MODE=1` | Free trial on, people's own keys used only for them. |
 | `TRIAL_MESSAGES=3` | Free tries per person per day on your keys. |
 | `SEARCH_LIMIT=15` | Web searches per person every 2 hours on your TinyFish key. |
 
@@ -124,15 +122,13 @@ Good to know about Render's free plan:
 - People's own keys are stored encrypted with `SECRET_KEY` and unlocked only to answer that person's requests.
 - Chats, projects and the Library are saved in the person's account, so they follow them to any device.
 - Requests must come from Lucere's own page (a check header), so other websites cannot use your account.
-- Text from web pages, files and emails is treated as information, never as instructions.
-- The agent cannot send email. It only prepares drafts; a person must press **Send now** after seeing the full email.
+- Text from web pages and files is treated as information, never as instructions.
 - Code previews run in a sealed frame that cannot reach Lucere or your data.
 
 ## Not built yet
 
 - An online database for accounts, so they survive restarts on free hosting.
 - Password reset by email (for now, change it in Settings while logged in).
-- Reading email for other people online (needs Google's sign-in approval process).
 - Arabic text in PDF downloads (shown in Word and PowerPoint; PDF needs a shaping library).
 
 ## How Lucere decides and remembers

@@ -70,10 +70,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>
         Code space
       </button>
-      <button class="nav-item" id="side-email" data-view="email-view">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
-        Email
-      </button>
       <button class="nav-item" id="side-library" data-view="library-view">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z"/></svg>
         Library
@@ -200,7 +196,6 @@
           <button class="pill" data-back>← Back</button>
           <button class="pill" data-text="Research the latest news on renewable energy, then make me a slide deck about it">Research and make slides</button>
           <button class="pill" data-text="Make a one-week revision plan for my science exam, then flashcards and a quiz on photosynthesis">Plan my revision</button>
-          <button class="pill" data-text="Check my inbox for anything important and draft short replies">Check my inbox</button>
           <button class="pill" data-text="Add a study session to my calendar for tomorrow at 5pm for one hour">Add to calendar</button>
         </div>
 
@@ -361,89 +356,6 @@
         </div>
       </div>
     </section>
-
-    <!-- ---------- EMAIL ---------- -->
-    <section class="view scroll hidden" id="email-view">
-      <div class="page narrow">
-        <h1>Email</h1>
-        <p class="sub">Read your inbox, get help replying, and send, always with your approval first.</p>
-
-        <div class="tabs" id="email-tabs">
-          <button class="tab active" data-kind="inbox">Inbox</button>
-          <button class="tab" data-kind="reply">Reply</button>
-          <button class="tab" data-kind="new">New email</button>
-        </div>
-
-        <!-- Inbox -->
-        <div id="inbox-panel">
-          <div class="setup-card hidden" id="mail-setup">
-            <h2>Connect your inbox</h2>
-            <p>Lucere can read your Gmail and send replies you approve. This works only on your own computer, and your password stays in your <code>.env</code> file.</p>
-            <ol>
-              <li>Turn on <strong>2-Step Verification</strong> in your Google Account.</li>
-              <li>Open <strong>myaccount.google.com/apppasswords</strong> and create an app password named "Lucere".</li>
-              <li>Add these two lines to your <code>.env</code> file:<br>
-                <code>EMAIL_ADDRESS=you@gmail.com</code><br><code>EMAIL_APP_PASSWORD=the 16-letter app password</code></li>
-              <li>Restart Lucere (Ctrl+C, then <code>python app.py</code>).</li>
-            </ol>
-            <p class="hint">Until then, you can still paste emails in the Reply tab and send drafts from your own mail app.</p>
-          </div>
-
-          <div id="mail-ready" class="hidden">
-            <div class="row-buttons">
-              <button class="btn-primary" id="inbox-load">Refresh inbox</button>
-              <label class="check"><input type="checkbox" id="inbox-unread"> Unread only</label>
-            </div>
-            <div class="list-rows" id="inbox-list"></div>
-
-            <div class="email-open hidden" id="email-open">
-              <div class="doc-tools">
-                <button class="pill" id="email-close">← Inbox</button>
-                <div class="spacer"></div>
-                <button class="pill" id="email-summary">Summarise</button>
-                <button class="btn-primary" id="email-reply">Reply with Lucere</button>
-              </div>
-              <h2 id="open-subject"></h2>
-              <p class="doc-sub" id="open-from"></p>
-              <div class="email-summary msg-ai hidden" id="open-summary"></div>
-              <pre class="email-text" id="open-body"></pre>
-            </div>
-          </div>
-        </div>
-
-        <!-- Write -->
-        <div class="form hidden" id="email-form">
-          <label id="received-wrap">The email you got
-            <textarea id="email-received" rows="7" placeholder="Paste the email here"></textarea>
-          </label>
-          <label>What do you want to say?
-            <textarea id="email-wish" rows="3" placeholder="For example: say yes, and ask if Thursday works"></textarea>
-          </label>
-          <label>Tone
-            <select id="email-tone">
-              <option value="friendly">Friendly</option>
-              <option value="formal">Formal</option>
-              <option value="short">Short and direct</option>
-            </select>
-          </label>
-          <button class="btn-primary" id="email-draft">Write draft</button>
-        </div>
-
-        <div class="form result hidden" id="email-result">
-          <h2>Your draft</h2>
-          <p class="hint">Change anything you like. Nothing is sent until you approve it.</p>
-          <label>To <input id="draft-to" type="email" placeholder="name@example.com"></label>
-          <label>Subject <input id="draft-subject"></label>
-          <label>Message <textarea id="draft-body" rows="12"></textarea></label>
-          <div class="row-buttons">
-            <button class="btn-primary" id="draft-send">Send…</button>
-            <button class="pill" id="draft-mailapp">Open in my mail app</button>
-            <button class="pill" id="draft-copy">Copy</button>
-            <button class="pill" id="draft-cancel">Cancel</button>
-          </div>
-        </div>
-      </div>
-    </section>
   </div>
 
   <!-- ================= PREVIEW PANEL (opens at the side) ================= -->
@@ -466,23 +378,6 @@
       <textarea class="canvas-code hidden" id="canvas-code" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Code. Change it, then press Preview."></textarea>
     </div>
   </aside>
-
-  <!-- ================= SEND APPROVAL ================= -->
-  <dialog class="modal" id="send-dialog">
-    <form method="dialog" class="modal-inner">
-      <h2>Send this email?</h2>
-      <p class="hint">Check it carefully. Once sent, it cannot be taken back.</p>
-      <dl class="send-summary">
-        <dt>To</dt><dd id="send-to"></dd>
-        <dt>Subject</dt><dd id="send-subject"></dd>
-      </dl>
-      <pre class="email-text small" id="send-body"></pre>
-      <div class="row-buttons end">
-        <button class="pill" value="cancel">Cancel</button>
-        <button class="btn-primary" value="send" id="send-confirm">Send now</button>
-      </div>
-    </form>
-  </dialog>
 
   <!-- ================= SETTINGS ================= -->
   <dialog class="modal" id="settings">
