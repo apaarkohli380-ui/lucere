@@ -495,6 +495,12 @@ def start_session(user):
     csrf_token()
 
 
+def first_page(user):
+    """Where to go after logging in: the key steps until at least one key is saved, then the chat.
+    People can still press "Start without a key" there."""
+    return "/" if user["onboarded"] and accounts.get_keys(user) else "/welcome"
+
+
 @app.route("/")
 def home():
     if g.user is None:
@@ -611,7 +617,7 @@ def login():
                 return redirect("/check-email")
             if user:
                 start_session(user)
-                return redirect("/")
+                return redirect(first_page(user))
             error = "That email and password do not match."
     return render_template("auth.html", mode="login", error=error, form=form, csrf=csrf_token(), google=google_ready(),
                            can_reset=confirm.confirm_ready())
@@ -682,7 +688,7 @@ def google_callback():
     if not user:
         return google_error("Could not sign you in with Google.")
     start_session(user)
-    return redirect("/welcome" if not user["onboarded"] else "/")
+    return redirect(first_page(user))
 
 
 @app.route("/logout", methods=["POST"])
@@ -968,7 +974,7 @@ def reset_password(token):
         return auth_page("reset", error)
     user = accounts.get_user(user["id"])
     start_session(user)
-    return redirect("/" if user["onboarded"] else "/welcome")
+    return redirect(first_page(user))
 
 
 def few_enough(key, most):
