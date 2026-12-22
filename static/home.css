@@ -367,7 +367,7 @@
 .why-btn { display: block; margin: 26px auto 0; padding: 10px 16px; border: 0; background: none; color: var(--accent); font: 800 clamp(20px, 2.6vw, 28px) var(--sans); text-transform: uppercase; cursor: pointer; }
 .why-btn span { font-size: .7em; }
 .hero-site .demo-head { padding-block: 9px; }
-.hero-site .demo-thread { min-height: 0; padding-block: 8px; }
+.hero-site .demo-thread { min-height: clamp(108px, calc(100vh - 560px), 260px); padding-block: 12px; }   /* empty space above the typing part: more on a taller screen */
 .demo-chips { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }   /* the ideas scroll sideways, so the typing box stays on the first screen */
 .demo-chips::-webkit-scrollbar { display: none; }
 .demo-chips button { flex: none; }
@@ -387,3 +387,6 @@
 .star-note { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
 .star-note + .why-btn { margin-top: 14px; }
 @media (max-width: 600px) { .top-line span:nth-child(n+3) { display: none; } }
+.hero-site .demo-chips { padding-bottom: 14px; }
+.hero-site .demo-controls { padding-bottom: 14px; }
+@media (max-width: 600px) { .hero-site .demo-thread { min-height: 150px; } }
