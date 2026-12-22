@@ -42,7 +42,7 @@
   <noscript><style>.intro { display: block; position: static; } .intro-slide { position: static !important; clip-path: none !important; } .intro-nav, .intro-skip, .bit { display: none !important; }</style></noscript>
 </head>
 <body class="site">
-  <!-- Slideshow: two slides about Lucere, then log in and the chat -->
+  <!-- Slideshow: three slides about Lucere, then log in and the chat -->
   <div class="intro" id="intro" role="dialog" aria-modal="true" aria-label="Why Lucere">
     <div class="intro-slide one on">
       <!-- Each of these pops in when its word shows up in the headline -->
@@ -54,7 +54,17 @@
       <p class="intro-one" aria-label="1 single AI for all your tasks"><span aria-hidden="true">1 single AI<br>for <b id="intro-word">all your tasks</b></span></p>
       <p class="intro-list">Chat, pictures, slides, documents, homework, quizzes, code, web search, voice and an agent.</p>
     </div>
-    <div class="intro-slide two">
+    <div class="intro-slide flood study">
+      <p class="intro-label">For students</p>
+      <p class="get-it" aria-label="From I don't get it, to oh, now I get it"><span class="dont" aria-hidden="true">I don't get it.<svg viewBox="0 0 400 40" preserveAspectRatio="none"><path pathLength="1" d="M4 26C70 10 120 34 190 18s130 14 206-2"/></svg></span><span class="now-i" aria-hidden="true">Oh, now I get it!</span></p>
+      <div class="desk" aria-hidden="true">
+        <div class="nb-paper p-card"><span class="nb-turn"><span class="nb-side q"><small>Flashcard</small>What does a chloroplast do?</span><span class="nb-side a"><small>Answer</small>Makes food for the plant using sunlight</span></span></div>
+        <div class="nb-paper p-maths"><small>Step by step</small><span>2x + 6 = 14</span><span>2x = 8</span><span class="nb-mark">x = 4 ✓</span></div>
+        <div class="nb-paper p-quiz"><small>Quiz</small><span>Photosynthesis <i>✓</i></span><span>Prime numbers <i>✓</i></span><span>Metaphors <i>✓</i></span><b>3/3</b></div>
+      </div>
+      <p class="study-line">Exam-ready notes, flashcards, quizzes, step-by-step maths and olympiad practice.</p>
+    </div>
+    <div class="intro-slide flood two">
       <p class="intro-label">Every year, free:</p>
       <p class="intro-big" aria-label="18 billion"><span aria-hidden="true"><b id="intro-count">18</b> <span class="slam">BILLION</span></span></p>
       <p class="intro-sub">AI tokens.<sup>*</sup> <em>That's a whole lot of homework help.</em></p>
@@ -69,7 +79,7 @@
     </div>
     <div class="intro-nav">
       <button type="button" class="intro-arrow back" aria-label="Back" disabled>←</button>
-      <span class="intro-bars" aria-hidden="true"><i><b></b></i><i><b></b></i></span>
+      <span class="intro-bars" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i></span>
       <button type="button" class="intro-arrow next" aria-label="Next">→</button>
     </div>
     <button type="button" class="intro-skip">Skip</button>
@@ -100,6 +110,7 @@
   <main>
     <!-- Hero: the big numbers -->
     <section class="hero-site">
+      <p class="top-line"><span><b>1 AI</b> for everything</span><span><b>18 billion</b> free tokens a year*</span><span><b>2,800+</b> images a month*</span><span><b>AED 0</b></span></p>
       <h1 class="start-title">Try it out for free</h1>
       <div class="hero-actions start-actions">
         <a class="btn-primary big" href="/signup">Create your free account</a>
@@ -149,6 +160,7 @@
         </div>
       </div>
 
+      <p class="star-note">*Our estimate of the most the free plans allow, with your own free keys.</p>
       <button type="button" class="why-btn" id="why">But why Lucere? <span aria-hidden="true">▶</span></button>
       <div class="top-impress">
         <button type="button" class="btn-dark big" data-impress>Impress me</button>

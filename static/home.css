@@ -219,15 +219,15 @@
 @media (max-width: 900px) { .try-tab { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); right: 16px; transform: none; writing-mode: horizontal-tb; padding: 17px 22px; border-radius: 999px; font-size: 17px; } .try-tab:hover { padding-left: 22px; } }
 #demo { scroll-margin-top: 96px; }
 
-/* Slideshow when the homepage opens. Slide 2 sits on top of slide 1 and floods in as a growing circle */
+/* Slideshow when the homepage opens. Slides 2 and 3 flood in over the one before as a growing circle */
 .intro { display: none; position: fixed; inset: 0; z-index: 100; overflow: hidden; text-align: center; clip-path: circle(150% at 50% 45%); transition: clip-path .7s cubic-bezier(.7, 0, .2, 1); }
 .intro-on .intro { display: block; }
 .intro.bye { clip-path: circle(0% at 50% 45%); pointer-events: none; }
 .intro p { margin: 0; }
 .intro-slide { position: absolute; inset: 0; z-index: 1; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 2vh, 20px); padding: 60px clamp(18px, 5vw, 80px) 120px; }
 .intro .one { background: radial-gradient(60% 55% at 50% 45%, color-mix(in srgb, var(--accent) 17%, var(--bg)), var(--bg)); }
-.intro .two { z-index: 2; background: var(--accent); color: var(--accent-ink); clip-path: circle(0% at 50% calc(100% - 54px)); transition: clip-path .65s cubic-bezier(.65, 0, .25, 1); padding-bottom: 168px; }
-.intro .two.on { clip-path: circle(150% at 50% calc(100% - 54px)); }
+.intro .flood { z-index: 2; clip-path: circle(0% at 50% calc(100% - 54px)); transition: clip-path .7s cubic-bezier(.65, 0, .25, 1); }
+.intro .flood.open { clip-path: circle(150% at 50% calc(100% - 54px)); }
 .intro-one { position: relative; z-index: 2; font-weight: 800; font-size: min(8.6vw, 17vh, 128px); line-height: .96; letter-spacing: -.05em; text-transform: uppercase; white-space: nowrap; }
 .intro-one b { display: inline-block; color: var(--accent); font-weight: 800; }
 .intro-one b.hit { animation: word-in .2s cubic-bezier(.2, 1.6, .4, 1); }
@@ -259,24 +259,56 @@
 .b-quiz span { padding: 6px 11px; border: 1px solid var(--line); border-radius: 10px; }
 .b-quiz .right { border-color: var(--good); background: var(--good-soft); font-weight: 700; }
 
-/* Slide 2 */
+/* Slide 2, for students: a page from a notebook */
+.intro .study { --ink: #26336b; --pen: #e0432b; color: var(--ink); background: linear-gradient(90deg, transparent 0 7.4%, #f0a79b 7.4% calc(7.4% + 2px), transparent calc(7.4% + 2px)), repeating-linear-gradient(#fcf7ea 0 37px, #cfdcec 37px 38px); }
+.study .intro-label { color: var(--pen); }
+.get-it { display: flex; flex-direction: column; align-items: center; line-height: .98; }
+.dont { position: relative; font: 700 min(8vw, 11vh, 84px)/1 Caveat, "Segoe Print", "Bradley Hand", cursive; opacity: .78; }
+.dont svg { position: absolute; left: -4%; top: 22%; width: 108%; height: 62%; fill: none; stroke: var(--pen); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1; overflow: visible; }
+.now-i { font-weight: 800; font-size: min(8.6vw, 15vh, 122px); letter-spacing: -.05em; text-transform: uppercase; white-space: nowrap; }
+.play .dont svg { animation: scribble .45s .75s ease-out backwards; }
+.play .now-i { animation: slam .5s 1.15s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+@keyframes scribble { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.desk { display: flex; justify-content: center; align-items: stretch; gap: clamp(12px, 2vw, 30px); margin-top: 8px; }
+.nb-paper { width: 224px; min-height: 146px; padding: 14px 16px; border-radius: 14px; background: #fff; color: #26336b; text-align: left; font-size: 16px; font-weight: 600; line-height: 1.35; box-shadow: 0 14px 34px rgba(38, 51, 107, .2); display: flex; flex-direction: column; gap: 5px; }
+.nb-paper small { color: var(--pen); font-size: 13px; font-weight: 700; }
+.p-card { rotate: -4deg; padding: 0; background: none; box-shadow: none; perspective: 900px; }
+.p-card .nb-turn { flex: 1; display: grid; transform-style: preserve-3d; transform: rotateY(180deg); }
+.p-card .nb-side { grid-area: 1 / 1; padding: 14px 16px; border-radius: 14px; background: #fff; box-shadow: 0 14px 34px rgba(38, 51, 107, .2); display: flex; flex-direction: column; gap: 8px; font-size: 18px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.p-card .a { background: #ffd66b; transform: rotateY(180deg); } .p-card .a small { color: #8a3a12; }
+.p-maths { rotate: 2deg; } .p-maths span { font-size: 19px; }
+.p-maths .nb-mark { align-self: flex-start; padding: 0 8px; margin-left: -8px; background: linear-gradient(#ffe27a, #ffe27a) no-repeat 0 / 100% 100%; }
+.p-quiz { position: relative; rotate: 5deg; } .p-quiz i { color: #23905a; font-style: normal; font-weight: 800; }
+.p-quiz b { position: absolute; right: -14px; bottom: -14px; width: 62px; height: 62px; display: grid; place-items: center; border: 3px solid var(--pen); border-radius: 50%; background: #fff; color: var(--pen); font-size: 20px; rotate: -12deg; }
+.study-line { max-width: 640px; font-size: clamp(15px, 1.4vw, 19px); }
+.study.play .nb-paper { animation: stat-in .45s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.study.play .p-card { animation-delay: 1.45s; } .study.play .p-maths { animation-delay: 1.58s; } .study.play .p-quiz { animation-delay: 1.71s; }
+.study.play .nb-turn { animation: turn-over .6s 2.35s ease-in-out backwards; }
+@keyframes turn-over { from { transform: none; } }
+.study.play .nb-mark { animation: highlight .4s 2.4s ease-out backwards; }
+@keyframes highlight { from { background-size: 0 100%; } }
+.study.play .p-quiz i, .study.play .p-quiz b { animation: slam .3s 2.2s backwards; } .study.play .p-quiz span:nth-of-type(2) i { animation-delay: 2.38s; } .study.play .p-quiz span:nth-of-type(3) i { animation-delay: 2.56s; } .study.play .p-quiz b { animation-delay: 2.8s; }
+
+/* Slide 3: the numbers, in the colours of a sunset */
+.intro .two { z-index: 3; padding-bottom: 168px; color: #fff3df; background: radial-gradient(ellipse 75% 48% at 50% 104%, #ffd08a 0, #ff9a63 32%, rgba(240, 95, 88, .7) 58%, transparent 100%), linear-gradient(#1f0e2e, #4d1d4d 52%, #a03459); }
 .intro-label { font-weight: 700; font-size: clamp(16px, 2vw, 26px); letter-spacing: .1em; text-transform: uppercase; }
-.intro .intro-big { font-weight: 800; font-size: min(16.4vw, 27vh, 250px); line-height: .86; letter-spacing: -.06em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.intro-big b { font-weight: 800; }
+.intro .intro-big { color: #fff3df; font-weight: 800; font-size: min(16.4vw, 27vh, 250px); line-height: .86; letter-spacing: -.06em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.intro-big b { font-weight: 800; color: #ffb866; }
 .intro-big .slam { display: inline-block; }
 .two.play .slam { animation: slam .5s .55s cubic-bezier(.2, 1.5, .4, 1) backwards; }
 @keyframes slam { from { transform: scale(2.4) rotate(-5deg); opacity: 0; } }
 .intro-sub { font-family: var(--serif); font-size: min(6vw, 5.4vh, 42px); line-height: 1.15; }
 .intro sup { font-size: .5em; }
 .intro-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: min(980px, 100%); }
-.intro-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-radius: 18px; background: var(--accent-ink); color: var(--accent); }
+.intro-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-radius: 18px; background: rgba(24, 9, 36, .62); color: #fff3df; }
+.intro-stats strong { color: #ffc680; }
 .intro-stats strong { font-size: clamp(25px, 3vw, 40px); line-height: 1.05; letter-spacing: -.03em; }
 .intro-stats span { font-size: 14px; }
 .two.play .intro-stats > div { animation: stat-in .45s cubic-bezier(.2, 1.6, .4, 1) backwards; }
 .two.play .intro-stats > div:nth-child(1) { animation-delay: .95s; } .two.play .intro-stats > div:nth-child(2) { animation-delay: 1.07s; } .two.play .intro-stats > div:nth-child(3) { animation-delay: 1.19s; } .two.play .intro-stats > div:nth-child(4) { animation-delay: 1.31s; }
 @keyframes stat-in { from { transform: translateY(70px) rotate(6deg); opacity: 0; } }
 .intro-note { font-size: 14px; }
-.ticker { position: absolute; left: -3%; right: -3%; bottom: calc(102px + env(safe-area-inset-bottom)); overflow: hidden; rotate: -1.2deg; background: var(--accent-ink); color: var(--accent); }
+.ticker { position: absolute; left: -3%; right: -3%; bottom: calc(102px + env(safe-area-inset-bottom)); overflow: hidden; rotate: -1.2deg; background: #fff3df; color: #7a2450; }
 .ticker > div { display: flex; width: max-content; animation: ticker 26s linear infinite; }
 .ticker span { padding: 9px 22px; font-weight: 800; font-size: 22px; letter-spacing: -.02em; text-transform: uppercase; white-space: nowrap; }
 .ticker .soft { font-weight: 500; opacity: .8; text-transform: none; }
@@ -284,12 +316,14 @@
 
 /* Arrows, and bars that fill up while a slide is showing */
 .intro-nav { position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 20px; color: var(--accent); }
-.intro[data-at="1"] .intro-nav, .intro[data-at="1"] .intro-skip { color: var(--accent-ink); }
+.intro[data-at="1"] .intro-nav, .intro[data-at="1"] .intro-skip { color: #26336b; }
+.intro[data-at="2"] .intro-nav { color: #2b1238; }
+.intro[data-at="2"] .intro-skip { color: #fff3df; }
 .intro-arrow { width: 60px; height: 60px; border: 2px solid currentColor; border-radius: 50%; background: none; color: inherit; font: 700 27px/1 var(--sans); cursor: pointer; transition: scale .15s; }
 .intro-arrow:not(:disabled):hover { scale: 1.1; }
 .intro-arrow:disabled { opacity: .3; cursor: default; }
 .intro-bars { display: flex; gap: 8px; }
-.intro-bars i { width: 62px; height: 6px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, currentColor 28%, transparent); }
+.intro-bars i { width: 46px; height: 6px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, currentColor 28%, transparent); }
 .intro-bars b { display: block; height: 100%; background: currentColor; transform: scaleX(0); transform-origin: left; }
 .intro-bars .done b { transform: none; }
 .intro-bars .now b { animation: fill var(--time, 4s) linear forwards; }
@@ -303,11 +337,13 @@
   .b-homework { left: -14px; top: 9%; } .b-pictures { left: calc(50% - 98px); top: 21%; } .b-slides { right: -14px; top: 12%; } .b-code { left: -12px; bottom: 15%; } .b-quiz { right: -12px; bottom: 17%; }
   .intro .intro-big { font-size: 25vw; white-space: normal; line-height: .84; } .intro-big .slam { font-size: .82em; }
   .intro-stats { grid-template-columns: 1fr 1fr; gap: 9px; } .intro-stats > div { padding: 11px 6px; } .intro-stats span { font-size: 13px; line-height: 1.25; }
+  .desk { gap: 8px; } .nb-paper { width: 158px; min-height: 124px; padding: 11px 12px; font-size: 14px; } .p-card .nb-side { padding: 11px 12px; font-size: 15px; } .p-maths { display: none; } .p-quiz b { width: 50px; height: 50px; font-size: 17px; right: -6px; }
+  .dont { font-size: 13vw; } .now-i { font-size: 15vw; white-space: normal; max-width: 7em; } .get-it { gap: 6px; }
   .ticker span { font-size: 18px; padding: 8px 14px; }
 }
 @media (max-height: 700px) and (max-width: 700px) { .b-pictures { display: none; } .intro-note { font-size: 12px; } .intro .intro-big { font-size: 21vw; } }
-@media (max-height: 520px) { .bit, .intro-note, .intro-list, .ticker, .intro-label { display: none; } .intro-slide, .intro .two { padding: 12px 20px 92px; } .intro-sub { font-size: 20px; } }
-@media (prefers-reduced-motion: reduce) { .intro, .intro *, .intro .two { transition: none !important; animation: none !important; } }
+@media (max-height: 520px) { .bit, .intro-note, .intro-list, .ticker, .intro-label, .desk { display: none; } .intro .intro-slide { padding: 12px 20px 92px; } .intro-sub { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .intro, .intro *, .intro .flood { transition: none !important; animation: none !important; } }
 
 /* For students: the boxes on the left stretch to match the flashcards and quiz on the right */
 .students { max-width: 1240px; }
@@ -339,3 +375,15 @@
 @media (max-width: 385px) { .site-nav .brand span { display: none; } }
 @media (max-width: 760px) { .students .study-list { gap: 10px; grid-auto-rows: auto; } .students .study-item { padding: 14px; gap: 14px; } .students .study-item > span { font-size: 28px; } .students .study-item h3 { font-size: 18px; margin-bottom: 3px; } .students .study-item p { font-size: 15px; line-height: 1.4; } }
 @media (min-width: 901px) and (max-width: 1370px) { .students { padding-inline: 66px; } }   /* room for the "Try it out for free" tab */
+
+/* One small line of highlights above the title, and a wider chat */
+.top-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; margin: 0 0 12px; color: var(--muted); font-size: 15px; }
+.top-line span + span::before { content: "·"; margin: 0 11px; }
+.top-line b { color: var(--accent); font-weight: 700; }
+.hero-site .demo { max-width: 1010px; }
+.hero-site .demo-msg { font-size: 16px; }
+.hero-site .demo-chips button { font-size: 15px; }
+@media (max-width: 600px) { .top-line { font-size: 13px; margin-bottom: 8px; } .top-line span + span::before { margin: 0 6px; } }
+.star-note { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.star-note + .why-btn { margin-top: 14px; }
+@media (max-width: 600px) { .top-line span:nth-child(n+3) { display: none; } }

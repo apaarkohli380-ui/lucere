@@ -148,11 +148,11 @@ drawQuiz();
   if ("IntersectionObserver" in window) new IntersectionObserver((seen) => tab.classList.toggle("away", seen[0].isIntersecting), { threshold: 0.25 }).observe(demo);
 })();
 
-// Slideshow: moves on by itself after 4 seconds. The arrows, a swipe or the arrow keys work any time
+// Slideshow: moves on by itself after about 4 seconds. The arrows, a swipe or the arrow keys work any time
 (function () {
   const root = document.documentElement, intro = document.getElementById("intro"), why = document.getElementById("why");
   if (!intro) return;
-  const TIME = 4000;
+  const TIMES = [4500, 4500, 4200], STEP = 360;   // how long each slide stays, and each word on slide 1 (1000 = 1 second)
   const slides = [...intro.querySelectorAll(".intro-slide")], bars = [...intro.querySelectorAll(".intro-bars i")];
   const back = intro.querySelector(".back"), next = intro.querySelector(".next");
   const word = document.getElementById("intro-word"), count = document.getElementById("intro-count");
@@ -166,17 +166,17 @@ drawQuiz();
   function playWords() {
     if (calm) return;
     WORDS.forEach(([, piece]) => intro.querySelector("." + piece).classList.add("wait"));
-    WORDS.forEach(([text, piece], i) => later(120 + i * 300, () => {
+    WORDS.forEach(([text, piece], i) => later(120 + i * STEP, () => {
       word.textContent = text;
       again(word, "hit");
       intro.querySelector("." + piece).classList.remove("wait");
     }));
-    later(120 + WORDS.length * 300, () => { word.textContent = "all your tasks"; again(word, "final"); });
+    later(120 + WORDS.length * STEP, () => { word.textContent = "all your tasks"; again(word, "final"); });
   }
-  // Slide 2: counts up to 18, BILLION lands, then the boxes jump in
+  // Slide 2 (studying) is all in home.css: "I don't get it" is crossed out, then the papers land
+  // Slide 3: counts up to 18, BILLION lands, then the boxes jump in
   function playCount() {
     if (calm) return;
-    again(slides[1], "play");
     for (let n = 0; n <= 18; n += 1) later(120 + n * 32, () => { count.textContent = n; });
   }
   function show(n) {
@@ -185,14 +185,16 @@ drawQuiz();
     timers = [];
     at = Math.max(0, n);
     intro.dataset.at = at;
-    slides.forEach((slide, i) => { slide.classList.toggle("on", i === at); slide.inert = i !== at; });
+    slides.forEach((slide, i) => { slide.classList.toggle("on", i === at); slide.classList.toggle("open", i <= at); slide.inert = i !== at; });
     bars.forEach((bar) => { bar.className = ""; });
     void intro.offsetWidth;
     bars.forEach((bar, i) => { bar.className = i < at ? "done" : i === at ? (calm ? "done" : "now") : ""; });
     back.disabled = at === 0;
     next.setAttribute("aria-label", at === slides.length - 1 ? "Try Lucere" : "Next");
-    if (at === 0) playWords(); else playCount();
-    if (!calm) later(TIME, () => show(at + 1));
+    intro.style.setProperty("--time", TIMES[at] + "ms");
+    if (!calm) again(slides[at], "play");
+    if (at === 0) playWords(); else if (at === 2) playCount();
+    if (!calm) later(TIMES[at], () => show(at + 1));
   }
   function open() {
     intro.classList.remove("bye");
