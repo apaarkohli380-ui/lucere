@@ -290,7 +290,7 @@ $("clear-data").addEventListener("click", (e) => {
   unsynced.clear();
   clearTimeout(syncSoon.timer);
   api("/me/clear", {}).catch(() => {}).finally(() => {
-    Object.keys(localStorage).filter((k) => k.startsWith("lucere-") && k !== "lucere-owner" && k !== "lucere-look").forEach((k) => localStorage.removeItem(k));
+    Object.keys(localStorage).filter((k) => k.startsWith("lucere-") && k !== "lucere-owner" && k !== "lucere-look" && k !== "lucere-slides").forEach((k) => localStorage.removeItem(k));
     window.location.href = "/";
   });
 });
@@ -2639,6 +2639,8 @@ enterSpace("chat");
 refreshBox();
 refreshInfo();
 
+const startAddress = window.location.search;   // before the lines below tidy it away
+
 // From the set-up page: "Try these" puts the example in the box, ready to send
 (function tryFromLink() {
   const params = new URLSearchParams(window.location.search);
@@ -2658,3 +2660,15 @@ document.addEventListener("focusout", () => setTimeout(() => {
   const el = document.activeElement;
   if (!el || !el.matches("input, textarea, select, [contenteditable]")) window.scrollTo(0, 0);
 }, 60));
+
+// The opening slideshow on the homepage: ask once after logging in. The choice is kept on this device
+(function () {
+  const ask = $("ask-slides"), box2 = $("set-slides");
+  const choice = () => { try { return localStorage.getItem("lucere-slides"); } catch (e) { return "on"; } };
+  const choose = (value) => { try { localStorage.setItem("lucere-slides", value); } catch (e) { /* ignore */ } box2.checked = value === "on"; };
+  box2.checked = choice() !== "off";
+  box2.addEventListener("change", () => choose(box2.checked ? "on" : "off"));
+  ask.addEventListener("close", () => { if (ask.returnValue) choose(ask.returnValue); box.focus(); });
+  const busyStart = /[?&](tour|impress|try|space)=/.test(startAddress);   // the tour or an example comes first: ask next time
+  if (!choice() && !busyStart) setTimeout(() => { if (!document.querySelector("dialog[open]")) ask.showModal(); }, 700);
+})();

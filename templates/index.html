@@ -379,6 +379,18 @@
     </div>
   </aside>
 
+  <!-- ================= SLIDESHOW ON OR OFF (asked once, after logging in) ================= -->
+  <dialog class="modal" id="ask-slides">
+    <form method="dialog" class="modal-inner">
+      <h2>Keep the opening slideshow?</h2>
+      <p class="hint">The slides that play when you open Lucere's homepage. You can change this any time in Settings.</p>
+      <div class="row-buttons end">
+        <button class="pill" value="off">Turn it off</button>
+        <button class="btn-primary" value="on">Keep it</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ================= SETTINGS ================= -->
   <dialog class="modal" id="settings">
     <form method="dialog" class="modal-inner">
@@ -393,6 +405,10 @@
 
       <label class="check-row"><input type="checkbox" id="set-auto"> Let Lucere pick the right tool automatically
         <span class="hint">It only makes slides, documents, images or quizzes when you ask for them. Everything else gets a normal answer.</span>
+      </label>
+
+      <label class="check-row"><input type="checkbox" id="set-slides"> Play the slideshow when I open the homepage
+        <span class="hint">On this device, before you log in.</span>
       </label>
 
       <h3>Memory</h3>

@@ -175,7 +175,6 @@ drawQuiz();
   }
   function close() {
     clearTimeout(timer);
-    try { sessionStorage.setItem("lucere-intro", "1"); } catch (e) { /* it just plays again next time */ }
     window.scrollTo(0, 0);
     intro.classList.add("bye");
     setTimeout(() => { if (intro.classList.contains("bye")) root.classList.remove("intro-on"); }, 420);

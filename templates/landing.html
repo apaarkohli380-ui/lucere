@@ -17,10 +17,12 @@
     })();
   </script>
   <script>
-    // Show the slideshow once per visit, but not when someone opened a link to one part of the page
-    try {
-      if (!sessionStorage.getItem("lucere-intro") && !location.hash) document.documentElement.classList.add("intro-on");
-    } catch (e) { /* private mode: no intro */ }
+    // The slideshow always starts, unless someone turned it off after logging in, or opened a link to one part of the page
+    (function () {
+      var off = false;
+      try { off = localStorage.getItem("lucere-slides") === "off"; } catch (e) { /* private mode: it plays */ }
+      if (!off && !location.hash) document.documentElement.classList.add("intro-on");
+    })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
