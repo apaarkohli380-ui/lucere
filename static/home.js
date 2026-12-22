@@ -145,3 +145,28 @@ drawQuiz();
   });
   if ("IntersectionObserver" in window) new IntersectionObserver((seen) => tab.classList.toggle("away", seen[0].isIntersecting), { threshold: 0.25 }).observe(demo);
 })();
+
+// Quick intro: slide 1, slide 2, then the chat. A tap, a key or a scroll skips it
+(function () {
+  const root = document.documentElement, intro = document.getElementById("intro");
+  if (!intro || !root.classList.contains("intro-on")) return;
+  const slides = intro.querySelectorAll(".intro-slide"), bars = intro.querySelectorAll(".intro-bars i");
+  let over = false;
+  function finish() {
+    if (over) return;
+    over = true;
+    try { sessionStorage.setItem("lucere-intro", "1"); } catch (e) { /* it just plays again next time */ }
+    document.getElementById("demo").scrollIntoView({ behavior: "auto", block: "start" });   // the chat is behind the last slide
+    intro.classList.add("bye");
+    setTimeout(() => root.classList.remove("intro-on"), 460);
+    ["wheel", "touchmove", "keydown"].forEach((name) => window.removeEventListener(name, finish));
+  }
+  setTimeout(() => {
+    slides[0].classList.replace("on", "gone");
+    slides[1].classList.add("on");
+    bars[1].classList.add("on");
+  }, 1500);
+  setTimeout(finish, 3200);
+  intro.addEventListener("click", finish);
+  ["wheel", "touchmove", "keydown"].forEach((name) => window.addEventListener(name, finish, { passive: true }));
+})();

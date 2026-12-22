@@ -218,3 +218,20 @@
 .try-tab.away { opacity: 0; visibility: hidden; }
 @media (max-width: 900px) { .try-tab { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); right: 16px; transform: none; writing-mode: horizontal-tb; padding: 17px 22px; border-radius: 999px; font-size: 17px; } .try-tab:hover { padding-left: 22px; } }
 #demo { scroll-margin-top: 96px; }
+
+/* Quick intro on the homepage */
+.intro { display: none; position: fixed; inset: 0; z-index: 100; background: var(--bg); text-align: center; cursor: pointer; transition: opacity .45s ease; }
+.intro-on .intro { display: block; }
+.intro.bye { opacity: 0; pointer-events: none; }
+.intro-slide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; opacity: 0; transform: scale(.86); transition: opacity .28s ease, transform .5s cubic-bezier(.2, 1.3, .4, 1); }
+.intro-slide.on { opacity: 1; transform: none; }
+.intro-slide.gone { opacity: 0; transform: scale(1.12); }
+.intro-slide p { margin: 0; }
+.intro-one { font-weight: 800; font-size: clamp(42px, 9.5vw, 132px); line-height: .98; letter-spacing: -.045em; text-transform: uppercase; }
+.intro-label { font-weight: 600; font-size: clamp(17px, 2.2vw, 28px); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.intro-slide .intro-big { font-weight: 800; font-size: clamp(56px, 15.5vw, 230px); line-height: 1; letter-spacing: -.055em; color: var(--accent); white-space: nowrap; }
+.intro-sub { font-family: var(--serif); font-size: clamp(30px, 5vw, 64px); }
+.intro-bars { position: absolute; left: 50%; bottom: calc(38px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 8px; }
+.intro-bars i { width: 46px; height: 5px; border-radius: 9px; background: var(--line); }
+.intro-bars i.on { background: var(--accent); }
+.intro-skip { position: absolute; top: calc(18px + env(safe-area-inset-top)); right: 20px; min-height: 44px; padding: 0 20px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--text); font: 600 16px var(--sans); cursor: pointer; }

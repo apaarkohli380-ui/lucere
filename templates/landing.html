@@ -16,6 +16,12 @@
       } catch (e) { document.documentElement.dataset.theme = "dark"; }
     })();
   </script>
+  <script>
+    // Show the quick intro once per visit. Not for people who asked for less movement, or who opened a link to one part
+    try {
+      if (!sessionStorage.getItem("lucere-intro") && !location.hash && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("intro-on");
+    } catch (e) { /* private mode: no intro */ }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
@@ -33,6 +39,14 @@
   <script defer src="{{ url_for('static', filename='katex/contrib/auto-render.min.js') }}"></script>
 </head>
 <body class="site">
+  <!-- Quick intro: two slides, then the chat -->
+  <div class="intro" id="intro" role="dialog" aria-label="Welcome to Lucere">
+    <div class="intro-slide on"><p class="intro-one">1 single AI<br>for all your tasks</p></div>
+    <div class="intro-slide"><p class="intro-label">Every year, free:</p><p class="intro-big">18 BILLION</p><p class="intro-sub">AI tokens.<sup>*</sup></p></div>
+    <div class="intro-bars" aria-hidden="true"><i class="on"></i><i></i></div>
+    <button type="button" class="intro-skip">Skip</button>
+  </div>
+
 
   <header class="site-nav">
     <a class="brand" href="/">
