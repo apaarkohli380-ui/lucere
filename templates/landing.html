@@ -39,36 +39,39 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='katex/katex.min.css') }}">
   <script defer src="{{ url_for('static', filename='katex/katex.min.js') }}"></script>
   <script defer src="{{ url_for('static', filename='katex/contrib/auto-render.min.js') }}"></script>
-  <noscript><style>.intro { display: block; position: static; } .intro-slide { position: static; opacity: 1; transform: none; } .intro-arrow, .intro-bars, .intro-skip { display: none; }</style></noscript>
+  <noscript><style>.intro { display: block; position: static; } .intro-slide { position: static !important; clip-path: none !important; } .intro-nav, .intro-skip, .bit { display: none !important; }</style></noscript>
 </head>
 <body class="site">
   <!-- Slideshow: two slides about Lucere, then log in and the chat -->
   <div class="intro" id="intro" role="dialog" aria-modal="true" aria-label="Why Lucere">
-    <div class="intro-slide on">
-      <p class="intro-one">1 single AI<br>for all your tasks</p>
-      <ul class="everything">
-        <li>Chat</li><li>Pictures</li><li>Slides</li><li>Documents</li><li>Homework</li><li>Quizzes</li><li>Code</li><li>Web search</li><li>Voice</li><li>Agent</li>
-      </ul>
-      <div class="never">
-        <p class="never-big">NEVER RUN OUT OF CREDITS!</p>
-        <p class="never-sub">When one AI reaches its daily limit, Lucere switches to the next one by itself.</p>
-      </div>
+    <div class="intro-slide one on">
+      <!-- Each of these pops in when its word shows up in the headline -->
+      <div class="bit b-homework" aria-hidden="true"><small>Homework</small><span class="ask">3/4 + 2/3 = ?</span><span class="say">9/12 + 8/12 = <b>17/12</b> ✓</span></div>
+      <div class="bit b-pictures" aria-hidden="true"><i class="sun"></i><i class="hill"></i><i class="hill two"></i></div>
+      <div class="bit b-slides" aria-hidden="true"><small>Slide 1</small><b>Volcanoes</b><span class="graph"><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div class="bit b-code" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><code>score = 0<br>while playing:<br>&nbsp;&nbsp;score += 1</code></div>
+      <div class="bit b-quiz" aria-hidden="true"><small>Which gas do plants give out?</small><span>Nitrogen</span><span class="right">Oxygen ✓</span></div>
+      <p class="intro-one" aria-label="1 single AI for all your tasks"><span aria-hidden="true">1 single AI<br>for <b id="intro-word">all your tasks</b></span></p>
+      <p class="intro-list">Chat, pictures, slides, documents, homework, quizzes, code, web search, voice and an agent.</p>
     </div>
-    <div class="intro-slide">
+    <div class="intro-slide two">
       <p class="intro-label">Every year, free:</p>
-      <p class="intro-big">18 BILLION</p>
+      <p class="intro-big" aria-label="18 billion"><span aria-hidden="true"><b id="intro-count">18</b> <span class="slam">BILLION</span></span></p>
       <p class="intro-sub">AI tokens.<sup>*</sup> <em>That's a whole lot of homework help.</em></p>
-      <div class="stat-row">
-        <div class="stat"><strong>2,800+</strong><span>AI images a month<sup>*</sup></span></div>
-        <div class="stat"><strong>360,000</strong><span>web searches a month<sup>*</sup></span></div>
-        <div class="stat"><strong>10+</strong><span>AI models in one chat</span></div>
-        <div class="stat"><strong>AED 0</strong><span>No card needed</span></div>
+      <div class="intro-stats">
+        <div><strong>2,800+</strong><span>AI images a month<sup>*</sup></span></div>
+        <div><strong>360,000</strong><span>web searches a month<sup>*</sup></span></div>
+        <div><strong>10+</strong><span>AI models in one chat</span></div>
+        <div><strong>AED 0</strong><span>No card needed</span></div>
       </div>
       <p class="intro-note">*Our estimate of the most the free plans allow, with your own free keys.</p>
+      <div class="ticker" aria-label="Never run out of credits. When one AI is full, Lucere switches to the next."><div aria-hidden="true"><span>Never run out of credits!</span><span class="soft">One AI full? Lucere switches to the next</span><span>Never run out of credits!</span><span class="soft">One AI full? Lucere switches to the next</span><span>Never run out of credits!</span><span class="soft">One AI full? Lucere switches to the next</span><span>Never run out of credits!</span><span class="soft">One AI full? Lucere switches to the next</span></div></div>
     </div>
-    <button type="button" class="intro-arrow back" aria-label="Back" disabled>←</button>
-    <button type="button" class="intro-arrow next" aria-label="Next">→</button>
-    <div class="intro-bars" aria-hidden="true"><i class="on"></i><i></i></div>
+    <div class="intro-nav">
+      <button type="button" class="intro-arrow back" aria-label="Back" disabled>←</button>
+      <span class="intro-bars" aria-hidden="true"><i><b></b></i><i><b></b></i></span>
+      <button type="button" class="intro-arrow next" aria-label="Next">→</button>
+    </div>
     <button type="button" class="intro-skip">Skip</button>
   </div>
 

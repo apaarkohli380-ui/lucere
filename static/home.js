@@ -148,50 +148,77 @@ drawQuiz();
   if ("IntersectionObserver" in window) new IntersectionObserver((seen) => tab.classList.toggle("away", seen[0].isIntersecting), { threshold: 0.25 }).observe(demo);
 })();
 
-// Slideshow: moves on by itself until someone uses an arrow. After the last slide comes the page: log in and the chat
+// Slideshow: moves on by itself after 4 seconds. The arrows, a swipe or the arrow keys work any time
 (function () {
   const root = document.documentElement, intro = document.getElementById("intro"), why = document.getElementById("why");
   if (!intro) return;
+  const TIME = 4000;
   const slides = [...intro.querySelectorAll(".intro-slide")], bars = [...intro.querySelectorAll(".intro-bars i")];
   const back = intro.querySelector(".back"), next = intro.querySelector(".next");
+  const word = document.getElementById("intro-word"), count = document.getElementById("intro-count");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let at = 0, timer = 0, startX = null;
+  const WORDS = [["homework", "b-homework"], ["pictures", "b-pictures"], ["slides", "b-slides"], ["code", "b-code"], ["quizzes", "b-quiz"]];
+  let at = 0, timers = [], startX = null;
+  const later = (ms, job) => timers.push(setTimeout(job, ms));
+  const again = (node, name) => { node.classList.remove("hit", "final", "play"); void node.offsetWidth; node.classList.add(name); };   // start an animation from the beginning
 
+  // Slide 1: the last word keeps changing, and each word throws its own piece onto the screen
+  function playWords() {
+    if (calm) return;
+    WORDS.forEach(([, piece]) => intro.querySelector("." + piece).classList.add("wait"));
+    WORDS.forEach(([text, piece], i) => later(120 + i * 300, () => {
+      word.textContent = text;
+      again(word, "hit");
+      intro.querySelector("." + piece).classList.remove("wait");
+    }));
+    later(120 + WORDS.length * 300, () => { word.textContent = "all your tasks"; again(word, "final"); });
+  }
+  // Slide 2: counts up to 18, BILLION lands, then the boxes jump in
+  function playCount() {
+    if (calm) return;
+    again(slides[1], "play");
+    for (let n = 0; n <= 18; n += 1) later(120 + n * 32, () => { count.textContent = n; });
+  }
   function show(n) {
     if (n >= slides.length) { close(); return; }
+    timers.forEach(clearTimeout);
+    timers = [];
     at = Math.max(0, n);
-    slides.forEach((slide, i) => { slide.classList.toggle("on", i === at); slide.classList.toggle("gone", i < at); });
-    bars.forEach((bar, i) => bar.classList.toggle("on", i <= at));
+    intro.dataset.at = at;
+    slides.forEach((slide, i) => { slide.classList.toggle("on", i === at); slide.inert = i !== at; });
+    bars.forEach((bar) => { bar.className = ""; });
+    void intro.offsetWidth;
+    bars.forEach((bar, i) => { bar.className = i < at ? "done" : i === at ? (calm ? "done" : "now") : ""; });
     back.disabled = at === 0;
     next.setAttribute("aria-label", at === slides.length - 1 ? "Try Lucere" : "Next");
+    if (at === 0) playWords(); else playCount();
+    if (!calm) later(TIME, () => show(at + 1));
   }
-  function play() { clearTimeout(timer); timer = setTimeout(() => { show(at + 1); if (root.classList.contains("intro-on") && !intro.classList.contains("bye")) play(); }, 3500); }
-  function move(by) { clearTimeout(timer); show(at + by); }   // they are in charge now, so it stops moving by itself
-  function open(byItself) {
+  function open() {
     intro.classList.remove("bye");
     root.classList.add("intro-on");
     show(0);
-    if (byItself && !calm) play(); else next.focus();
   }
   function close() {
-    clearTimeout(timer);
+    timers.forEach(clearTimeout);
+    timers = [];
     window.scrollTo(0, 0);
     intro.classList.add("bye");
-    setTimeout(() => { if (intro.classList.contains("bye")) root.classList.remove("intro-on"); }, 420);
+    setTimeout(() => { if (intro.classList.contains("bye")) root.classList.remove("intro-on"); }, calm ? 0 : 720);
   }
-  next.addEventListener("click", () => move(1));
-  back.addEventListener("click", () => move(-1));
+  next.addEventListener("click", () => show(at + 1));
+  back.addEventListener("click", () => show(at - 1));
   intro.querySelector(".intro-skip").addEventListener("click", close);
-  if (why) why.addEventListener("click", () => open(false));
+  if (why) why.addEventListener("click", () => { open(); next.focus(); });
   document.addEventListener("keydown", (e) => {
-    if (!root.classList.contains("intro-on")) return;
-    if (e.key === "ArrowRight") move(1); else if (e.key === "ArrowLeft") move(-1); else if (e.key === "Escape") close();
+    if (!root.classList.contains("intro-on") || intro.classList.contains("bye")) return;
+    if (e.key === "ArrowRight") show(at + 1); else if (e.key === "ArrowLeft") show(at - 1); else if (e.key === "Escape") close();
   });
   intro.addEventListener("touchstart", (e) => { startX = e.touches[0].clientX; }, { passive: true });   // swipe on phones and iPads
   intro.addEventListener("touchend", (e) => {
     const moved = startX === null ? 0 : e.changedTouches[0].clientX - startX;
     startX = null;
-    if (Math.abs(moved) > 50) move(moved < 0 ? 1 : -1);
+    if (Math.abs(moved) > 50) show(at + (moved < 0 ? 1 : -1));
   });
-  if (root.classList.contains("intro-on")) open(true);
+  if (root.classList.contains("intro-on")) open();
 })();
