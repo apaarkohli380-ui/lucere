@@ -148,39 +148,51 @@ drawQuiz();
   if ("IntersectionObserver" in window) new IntersectionObserver((seen) => tab.classList.toggle("away", seen[0].isIntersecting), { threshold: 0.25 }).observe(demo);
 })();
 
-// Quick intro: slide 1, slide 2, then the chat. A tap, a key or a scroll skips it
+// Slideshow: moves on by itself until someone uses an arrow. After the last slide comes the page: log in and the chat
 (function () {
-  const root = document.documentElement, intro = document.getElementById("intro");
-  if (!intro || !root.classList.contains("intro-on")) return;
-  const slides = intro.querySelectorAll(".intro-slide"), bars = intro.querySelectorAll(".intro-bars i");
-  let over = false;
-  function finish() {
-    if (over) return;
-    over = true;
-    try { sessionStorage.setItem("lucere-intro", "1"); } catch (e) { /* it just plays again next time */ }
-    document.getElementById("demo").scrollIntoView({ behavior: "auto", block: "start" });   // the chat is behind the last slide
-    intro.classList.add("bye");
-    setTimeout(() => root.classList.remove("intro-on"), 460);
-    ["wheel", "touchmove", "keydown"].forEach((name) => window.removeEventListener(name, finish));
-  }
-  setTimeout(() => {
-    slides[0].classList.replace("on", "gone");
-    slides[1].classList.add("on");
-    bars[1].classList.add("on");
-  }, 1500);
-  setTimeout(finish, 3200);
-  intro.addEventListener("click", finish);
-  ["wheel", "touchmove", "keydown"].forEach((name) => window.addEventListener(name, finish, { passive: true }));
-})();
+  const root = document.documentElement, intro = document.getElementById("intro"), why = document.getElementById("why");
+  if (!intro) return;
+  const slides = [...intro.querySelectorAll(".intro-slide")], bars = [...intro.querySelectorAll(".intro-bars i")];
+  const back = intro.querySelector(".back"), next = intro.querySelector(".next");
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let at = 0, timer = 0, startX = null;
 
-// Study block on a phone: flashcards or quiz, one at a time
-(function () {
-  const which = document.getElementById("which"), demo = document.getElementById("study-demo");
-  if (!which || !demo) return;
-  which.addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    demo.className = "study-demo show-" + btn.dataset.show;
-    which.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+  function show(n) {
+    if (n >= slides.length) { close(); return; }
+    at = Math.max(0, n);
+    slides.forEach((slide, i) => { slide.classList.toggle("on", i === at); slide.classList.toggle("gone", i < at); });
+    bars.forEach((bar, i) => bar.classList.toggle("on", i <= at));
+    back.disabled = at === 0;
+    next.setAttribute("aria-label", at === slides.length - 1 ? "Try Lucere" : "Next");
+  }
+  function play() { clearTimeout(timer); timer = setTimeout(() => { show(at + 1); if (root.classList.contains("intro-on") && !intro.classList.contains("bye")) play(); }, 3500); }
+  function move(by) { clearTimeout(timer); show(at + by); }   // they are in charge now, so it stops moving by itself
+  function open(byItself) {
+    intro.classList.remove("bye");
+    root.classList.add("intro-on");
+    show(0);
+    if (byItself && !calm) play(); else next.focus();
+  }
+  function close() {
+    clearTimeout(timer);
+    try { sessionStorage.setItem("lucere-intro", "1"); } catch (e) { /* it just plays again next time */ }
+    window.scrollTo(0, 0);
+    intro.classList.add("bye");
+    setTimeout(() => { if (intro.classList.contains("bye")) root.classList.remove("intro-on"); }, 420);
+  }
+  next.addEventListener("click", () => move(1));
+  back.addEventListener("click", () => move(-1));
+  intro.querySelector(".intro-skip").addEventListener("click", close);
+  if (why) why.addEventListener("click", () => open(false));
+  document.addEventListener("keydown", (e) => {
+    if (!root.classList.contains("intro-on")) return;
+    if (e.key === "ArrowRight") move(1); else if (e.key === "ArrowLeft") move(-1); else if (e.key === "Escape") close();
   });
+  intro.addEventListener("touchstart", (e) => { startX = e.touches[0].clientX; }, { passive: true });   // swipe on phones and iPads
+  intro.addEventListener("touchend", (e) => {
+    const moved = startX === null ? 0 : e.changedTouches[0].clientX - startX;
+    startX = null;
+    if (Math.abs(moved) > 50) move(moved < 0 ? 1 : -1);
+  });
+  if (root.classList.contains("intro-on")) open(true);
 })();

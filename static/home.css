@@ -219,49 +219,63 @@
 @media (max-width: 900px) { .try-tab { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); right: 16px; transform: none; writing-mode: horizontal-tb; padding: 17px 22px; border-radius: 999px; font-size: 17px; } .try-tab:hover { padding-left: 22px; } }
 #demo { scroll-margin-top: 96px; }
 
-/* Quick intro on the homepage */
-.intro { display: none; position: fixed; inset: 0; z-index: 100; background: var(--bg); text-align: center; cursor: pointer; transition: opacity .45s ease; }
+/* Slideshow when the homepage opens */
+.intro { display: none; position: fixed; inset: 0; z-index: 100; background: var(--bg); text-align: center; overflow: hidden; transition: opacity .4s ease; }
 .intro-on .intro { display: block; }
 .intro.bye { opacity: 0; pointer-events: none; }
-.intro-slide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; opacity: 0; transform: scale(.86); transition: opacity .28s ease, transform .5s cubic-bezier(.2, 1.3, .4, 1); }
-.intro-slide.on { opacity: 1; transform: none; }
-.intro-slide.gone { opacity: 0; transform: scale(1.12); }
+.intro-slide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(10px, 2.4vh, 26px); padding: 70px clamp(20px, 8vw, 110px) 104px; overflow-y: auto; opacity: 0; visibility: hidden; transform: translateX(70px); transition: opacity .3s ease, transform .45s cubic-bezier(.2, .9, .3, 1), visibility .3s; }
+.intro-slide.on { opacity: 1; visibility: visible; transform: none; }
+.intro-slide.gone { transform: translateX(-70px); }
 .intro-slide p { margin: 0; }
-.intro-one { font-weight: 800; font-size: clamp(42px, 9.5vw, 132px); line-height: .98; letter-spacing: -.045em; text-transform: uppercase; }
-.intro-label { font-weight: 600; font-size: clamp(17px, 2.2vw, 28px); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.intro-slide .intro-big { font-weight: 800; font-size: clamp(56px, 15.5vw, 230px); line-height: 1; letter-spacing: -.055em; color: var(--accent); white-space: nowrap; }
-.intro-sub { font-family: var(--serif); font-size: clamp(30px, 5vw, 64px); }
-.intro-bars { position: absolute; left: 50%; bottom: calc(38px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 8px; }
-.intro-bars i { width: 46px; height: 5px; border-radius: 9px; background: var(--line); }
+.intro-slide .everything, .intro-slide .never, .intro-slide .stat-row { margin: 0; }
+.intro-slide .stat-row { width: 100%; }
+.intro-one { font-weight: 800; font-size: min(9vw, 15vh, 118px); line-height: .98; letter-spacing: -.045em; text-transform: uppercase; }
+.intro-label { font-weight: 600; font-size: clamp(16px, 2vw, 26px); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.intro-slide .intro-big { font-weight: 800; font-size: min(15vw, 25vh, 210px); line-height: .95; letter-spacing: -.055em; color: var(--accent); white-space: nowrap; }
+.intro-sub { font-family: var(--serif); font-size: min(6.4vw, 5.6vh, 44px); line-height: 1.15; }
+.intro-sub em { color: var(--muted); }
+.intro-sub sup { font-size: .5em; }
+.intro-note { color: var(--muted); font-size: 14px; }
+.intro-arrow { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); width: 60px; height: 60px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 700 28px/1 var(--sans); cursor: pointer; }
+.intro-arrow.next { left: calc(50% + 74px); }
+.intro-arrow.back { right: calc(50% + 74px); background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+.intro-arrow:disabled { opacity: .35; cursor: default; }
+.intro-bars { position: absolute; left: 50%; bottom: calc(49px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 8px; }
+.intro-bars i { width: 46px; height: 6px; border-radius: 9px; background: var(--line); }
 .intro-bars i.on { background: var(--accent); }
 .intro-skip { position: absolute; top: calc(18px + env(safe-area-inset-top)); right: 20px; min-height: 44px; padding: 0 20px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--text); font: 600 16px var(--sans); cursor: pointer; }
 
-/* The study block fits on one screen: flashcards and quiz side by side. On a phone, one at a time */
-.students { padding-block: 26px; scroll-margin-top: 74px; }
-.students h2 { font-size: clamp(27px, 3.4vw, 42px); margin-bottom: 14px; }
-.study-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; }
-.which { display: none; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
-.which button { min-height: 42px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 16px var(--sans); cursor: pointer; }
-.which button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.students .study-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px !important; margin-top: 40px; text-align: left; }
-.students .play-card { padding: 16px; gap: 10px; min-width: 0; }
-.students .play-card .flash-q { font-size: 22px; }
-.students .face.back .flash-q { font-size: 17px; }
-.students .flip { flex: 1; display: flex; }
-.students .flip-in { flex: 1; min-height: 150px; }
-.students #qz-body { min-height: 252px; gap: 9px; }
-.students .qz-options { grid-template-columns: 1fr 1fr; }
-.students .qz-option { padding: 9px 12px; font-size: 15px; }
-.study-chips { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 16px 0 0; padding: 0; color: var(--muted); font-size: 15px; }
-.students .study-more { margin-top: 10px; font-size: 16px; }
-@media (max-width: 760px) {
-  .which { display: inline-flex; }
-  .students .study-demo { grid-template-columns: 1fr; margin-top: 16px; }
-  .students .try-it, .show-cards #play-quiz, .show-quiz #play-cards { display: none; }
-  .students .flip-in { min-height: 210px; }
-  .study-chips { gap: 4px 14px; font-size: 14px; margin-top: 14px; }
-}
-@media (min-width: 761px) { .students { max-width: 1060px; padding-block: 20px 14px; } .students .qz-options { grid-template-columns: 1fr; gap: 7px; } .students .study-demo { margin-top: 36px; } .students .study-more { margin-top: 6px; } .study-chips { margin-top: 12px; } }
-@media (max-width: 760px) { .study-chips { display: none; } .students { padding-block: 18px; } .students .flip-in { min-height: 170px; } .students .study-more { padding-bottom: 66px; } }
+/* For students: the boxes on the left stretch to match the flashcards and quiz on the right */
+.students { max-width: 1240px; }
+.students .study-grid { align-items: stretch; }
+.students .study-list { grid-auto-rows: 1fr; }
+.students .study-item { align-items: center; gap: 16px; padding: 20px; }
+.students .study-item > span { font-size: 38px; }
+.students .study-item h3 { font-size: 20px; margin-bottom: 6px; line-height: 1.2; }
+.students .study-item p { font-size: 16px; line-height: 1.45; }
+@media (min-width: 901px) { .students .study-demo { justify-content: space-between; } }
 .play-hint.big { margin: 0; color: var(--accent); font-size: 18px; font-weight: 700; line-height: 1.3; }
 .flip:disabled .play-hint.big { visibility: hidden; }
+.intro-skip { position: absolute; top: calc(18px + env(safe-area-inset-top)); right: 20px; min-height: 44px; padding: 0 20px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--text); font: 600 16px var(--sans); cursor: pointer; }
+@media (max-width: 700px) { .intro-one { font-size: min(12vw, 9vh); } .intro-slide .intro-big { font-size: 17vw; } .intro-slide .stat strong { font-size: 26px; } .intro-slide .never { padding: 18px 16px; } }
+@media (max-height: 560px) { .intro-slide { padding-block: 16px 92px; } .intro-slide .never-sub, .intro-note { display: none; } }
+@media (prefers-reduced-motion: reduce) { .intro, .intro-slide { transition: none; transform: none !important; } }
+
+/* The page itself opens with log in and the chat */
+.hero-site { padding-top: clamp(18px, 2.6vw, 34px); }
+.hero-site h1.start-title { margin: 0 0 14px; font: 800 clamp(30px, 4.4vw, 52px)/1.05 var(--sans); letter-spacing: -.035em; text-transform: uppercase; }
+.hero-site .start-actions { margin-bottom: 0; }
+.start-login { margin: 10px 0 0; color: var(--muted); font-size: 16px; }
+.start-login a { color: var(--accent); font-weight: 600; }
+.hero-site .demo { margin-top: 18px; }
+.why-btn { display: block; margin: 26px auto 0; padding: 10px 16px; border: 0; background: none; color: var(--accent); font: 800 clamp(20px, 2.6vw, 28px) var(--sans); text-transform: uppercase; cursor: pointer; }
+.why-btn span { font-size: .7em; }
+.hero-site .demo-head { padding-block: 9px; }
+.hero-site .demo-thread { min-height: 0; padding-block: 8px; }
+.demo-chips { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }   /* the ideas scroll sideways, so the typing box stays on the first screen */
+.demo-chips::-webkit-scrollbar { display: none; }
+.demo-chips button { flex: none; }
+@media (max-width: 480px) { .hero-site .start-actions { gap: 8px; } .hero-site .start-actions .big { padding-block: 12px; } }
+@media (max-width: 385px) { .site-nav .brand span { display: none; } }
+@media (max-width: 760px) { .students .study-list { gap: 10px; grid-auto-rows: auto; } .students .study-item { padding: 14px; gap: 14px; } .students .study-item > span { font-size: 28px; } .students .study-item h3 { font-size: 18px; margin-bottom: 3px; } .students .study-item p { font-size: 15px; line-height: 1.4; } }
+@media (min-width: 901px) and (max-width: 1370px) { .students { padding-inline: 66px; } }   /* room for the "Try it out for free" tab */
