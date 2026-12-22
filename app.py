@@ -67,20 +67,21 @@ DEMO_IMAGE_LIMIT = int(os.getenv("DEMO_IMAGE_LIMIT", "40"))   # homepage picture
 
 # ======================================================================
 # 1. LIMITS - free trial and web searches
-#    Counted by internet address and saved to a file, so a new browser
-#    or a private window does not reset them.
+#    Counted by internet address AND by browser, whichever has used more.
+#    So a new browser, a private window or a new address does not reset them.
 # ======================================================================
 
-USAGE_FILE = os.path.join(DATA_DIR, "usage.json")
 usage_lock = threading.Lock()
+save_timer = None
 
 
 def load_usage():
+    """Kept in the database, so new code or a sleeping server does not reset the counts."""
     try:
-        with open(USAGE_FILE) as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+        data = json.loads(accounts.load_state("usage") or "{}")
+        return data if isinstance(data, dict) else {}
+    except Exception as error:   # the site must still start without it
+        print(f"Could not load usage: {type(error).__name__}")
         return {}
 
 
@@ -88,11 +89,23 @@ usage = load_usage()
 
 
 def save_usage():
+    """Save one second from now, in the background, so nobody waits for the database."""
+    global save_timer
+    if save_timer is None:
+        save_timer = threading.Timer(1, write_usage)
+        save_timer.daemon = True
+        save_timer.start()
+
+
+def write_usage():
+    global save_timer
+    with usage_lock:
+        save_timer = None
+        text = json.dumps(usage)
     try:
-        with open(USAGE_FILE, "w") as file:
-            json.dump(usage, file)
-    except OSError as error:
-        print(f"Could not save usage: {error}")
+        accounts.save_state("usage", text)
+    except Exception as error:
+        print(f"Could not save usage: {type(error).__name__}")
 
 
 def visitor_id():
@@ -105,6 +118,27 @@ def visitor_id():
     if forwarded:
         return forwarded.split(",")[-1].strip()[:64]
     return request.remote_addr or "unknown"
+
+
+def visitor_keys(kind):
+    """Where this visitor's tries are counted: their internet address and their browser."""
+    if not session.get("vid"):
+        session["vid"] = secrets.token_urlsafe(9)
+        session.permanent = True
+    return [f"trial:{kind}:" + visitor_id(), f"trial:{kind}:browser:" + session["vid"]]
+
+
+def used_today(key):
+    record = usage.get(key, {})
+    return record.get("count", 0) if record.get("day") == date.today().isoformat() else 0
+
+
+def fresh_session():
+    """Empty the log-in cookie, but keep the browser's number so the free tries do not start again."""
+    vid = session.get("vid")
+    session.clear()
+    if vid:
+        session["vid"] = vid
 
 
 def tidy_usage():
@@ -164,61 +198,47 @@ def use_trial():
 
 def demo_left():
     """Homepage chat messages this visitor has left today."""
-    record = usage.get("trial:demo:" + visitor_id(), {})
-    if record.get("day") != date.today().isoformat():
-        return DEMO_MESSAGES
-    return max(0, DEMO_MESSAGES - record.get("count", 0))
+    return max(0, DEMO_MESSAGES - max(used_today(key) for key in visitor_keys("demo")))
+
+
+def count_try(kind, most):
+    """Count one try for this visitor and one for everybody. Returns False when either is used up."""
+    keys, everyone = visitor_keys(kind), "trial:demo-all"
+    with usage_lock:
+        if max(used_today(key) for key in keys) >= most or used_today(everyone) >= DEMO_DAILY_LIMIT:
+            return False
+        for key in keys + [everyone]:
+            usage[key] = {"day": date.today().isoformat(), "count": used_today(key) + 1}
+        tidy_usage()
+        save_usage()
+    return True
 
 
 def use_demo():
     """Count one homepage chat message. Returns an error message, or None."""
-    with usage_lock:
-        today = date.today().isoformat()
-        mine_key, all_key = "trial:demo:" + visitor_id(), "trial:demo-all"
-        mine = usage.get(mine_key, {})
-        everyone = usage.get(all_key, {})
-        if mine.get("day") != today:
-            mine = {"day": today, "count": 0}
-        if everyone.get("day") != today:
-            everyone = {"day": today, "count": 0}
-        if mine["count"] >= DEMO_MESSAGES:
-            return "That's your 3 free messages for today. Create a free account to keep going!"
-        if everyone["count"] >= DEMO_DAILY_LIMIT:
-            return "The free demo is very busy today. Create a free account to keep going!"
-        mine["count"] += 1
-        everyone["count"] += 1
-        usage[mine_key], usage[all_key] = mine, everyone
-        tidy_usage()
-        save_usage()
-    return None
+    if count_try("demo", DEMO_MESSAGES):
+        return None
+    if demo_left() == 0:
+        return "That's your 3 free messages for today. Create a free account to keep going!"
+    return "The free demo is very busy today. Create a free account to keep going!"
 
 
-def give_back(mine_key):
+def give_back(kind):
     """The AI did not answer, so the visitor gets that try back."""
     with usage_lock:
-        for key in (mine_key, "trial:demo-all"):
+        for key in visitor_keys(kind) + ["trial:demo-all"]:
             if usage.get(key, {}).get("count", 0) > 0:
                 usage[key]["count"] -= 1
         save_usage()
 
 
 def give_back_demo():
-    give_back("trial:demo:" + visitor_id())
+    give_back("demo")
 
 
 def use_impress():
     """Count one homepage "Impress me" word. It has its own tries, so it never uses up the chat messages."""
-    with usage_lock:
-        today = date.today().isoformat()
-        keys = ("trial:impress:" + visitor_id(), "trial:demo-all")
-        counts = [usage[k]["count"] if usage.get(k, {}).get("day") == today else 0 for k in keys]
-        if counts[0] >= IMPRESS_TRIES or counts[1] >= DEMO_DAILY_LIMIT:
-            return False
-        for key, count in zip(keys, counts):
-            usage[key] = {"day": today, "count": count + 1}
-        tidy_usage()
-        save_usage()
-    return True
+    return count_try("impress", IMPRESS_TRIES)
 
 
 def demo_image_allowed():
@@ -298,7 +318,7 @@ def load_user():
     if found and session.get("pw", found["password_hash"][-12:]) != found["password_hash"][-12:]:
         found = None      # the password was changed since: log out this device
     if found is None and session.get("uid"):
-        session.clear()   # the account was deleted, or logged out above
+        fresh_session()   # the account was deleted, or logged out above
     # Someone who has not clicked their confirm link yet is treated as logged out
     g.user = found if (found and found.get("verified", 1)) else None
     g.user_keys = accounts.get_keys(g.user) if g.user else {}
@@ -494,7 +514,7 @@ def signup_allowed():
 
 
 def start_session(user):
-    session.clear()
+    fresh_session()
     session["uid"] = user["id"]
     session["pw"] = user["password_hash"][-12:]   # changing the password logs out every other device
     session.permanent = True
@@ -699,7 +719,7 @@ def google_callback():
 
 @app.route("/logout", methods=["POST"])
 def logout():
-    session.clear()
+    fresh_session()
     return redirect("/")
 
 
@@ -742,7 +762,7 @@ def impress_me():
     world, problem = impress.build_world(word)
     if not world:
         if not g.user:
-            give_back("trial:impress:" + visitor_id())
+            give_back("impress")
         return jsonify({"world": None, "problem": problem})
     ticket = ""
     if world["picture"]:
@@ -876,7 +896,7 @@ def delete_me():
     if get_data().get("confirm") != "DELETE":
         return jsonify({"error": "Type DELETE to confirm."}), 400
     accounts.delete_user(g.user["id"])
-    session.clear()
+    fresh_session()
     return jsonify({"deleted": True})
 
 

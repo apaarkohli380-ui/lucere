@@ -135,6 +135,12 @@ def setup():
             )
         """)
         db.execute("""
+            CREATE TABLE IF NOT EXISTS app_state (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        """)
+        db.execute("""
             CREATE TABLE IF NOT EXISTS user_data (
                 user_id INTEGER NOT NULL,
                 key TEXT NOT NULL,
@@ -146,6 +152,18 @@ def setup():
 
 
 setup()
+
+
+def load_state(key):
+    """A small note Lucere keeps for itself, like today's message counts. Returns text, or ""."""
+    with connect() as db:
+        row = db.execute("SELECT value FROM app_state WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else ""
+
+
+def save_state(key, value):
+    with db_lock, connect() as db:
+        db.execute("INSERT INTO app_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))
 
 
 def add_confirm_column():
