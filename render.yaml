@@ -16,8 +16,8 @@ services:
         sync: false
       - key: ADMIN_EMAIL         # the one account that can open /admin (your login email)
         sync: false
-      - key: TRIAL_MESSAGES
-        value: "3"
+      - key: TRIAL_MESSAGES     # messages a day on YOUR keys for people without keys
+        value: "20"
       - key: SEARCH_LIMIT
         value: "15"
       - key: GEMINI_API_KEY

@@ -31,7 +31,7 @@
   <div class="muted">Read only. Shows sign-ups, problems and key names. Never key values or chats. Updates by itself every minute. Updated {{ now }} (UAE time).</div>
 
   {% if not confirm_on %}
-  <div class="warn"><b>Email confirmation is OFF.</b> New accounts are confirmed straight away. To turn it on, set EMAIL_ADDRESS and EMAIL_APP_PASSWORD in Render.</div>
+  <div class="warn"><b>Email confirmation is OFF.</b> New accounts are confirmed straight away. To turn it on, set MAIL_URL and MAIL_SECRET in Render.</div>
   {% endif %}
 
   <div class="stats">

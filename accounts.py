@@ -182,6 +182,10 @@ def create_user(email, password, name, verified=1):
         return None, "Your password needs at least 8 characters."
     if len(password) > 200:
         return None, "That password is too long."
+    # Someone typed this email before but never confirmed it: let the new person start again
+    earlier = find_by_email(email)
+    if earlier and not earlier["verified"]:
+        delete_user(earlier["id"])
     try:
         with db_lock, connect() as db:
             cursor = db.execute(
@@ -228,8 +232,10 @@ def google_user(email, name):
         return None, False
     with connect() as db:
         row = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-    if row:
+    if row and row["verified"]:
         return dict(row), False
+    if row:
+        delete_user(row["id"])   # never confirmed, so it may not be theirs: Google has now checked the real owner
     try:
         with db_lock, connect() as db:
             cursor = db.execute(

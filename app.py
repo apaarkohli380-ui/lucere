@@ -113,7 +113,7 @@ def tidy_usage():
         value = usage[key]
         if key.startswith("trial:") and (not isinstance(value, dict) or value.get("day") != today):
             del usage[key]
-        elif key.startswith(("login:", "signup:")) and not any(now - t < 60 * 60 for t in value):
+        elif key.startswith(("login:", "signup:", "resend:")) and not any(now - t < 60 * 60 for t in value):
             del usage[key]
         elif key.startswith("search:") and (not isinstance(value, list) or not any(now - t < SEARCH_WINDOW for t in value)):
             del usage[key]
@@ -568,7 +568,7 @@ def signup():
                 return redirect("/welcome")
             if user:
                 session["pending"] = user["email"]
-                session["note"] = send_confirm_link(user["email"])
+                session["sent"] = send_confirm_link(user)
                 return redirect("/check-email")
     return render_template("auth.html", mode="signup", error=error, form=form, csrf=csrf_token(), google=google_ready())
 
@@ -589,7 +589,7 @@ def login():
             user = accounts.check_login(form["email"], request.form.get("password", ""))
             if user and not user["verified"]:
                 session["pending"] = user["email"]
-                session["note"] = ""
+                session["sent"] = True
                 return redirect("/check-email")
             if user:
                 start_session(user)
@@ -854,12 +854,12 @@ def site_root():
     return root
 
 
-def send_confirm_link(email):
-    """Emails the confirm link. Returns a message for the page, or '' when it was sent."""
-    if not confirm.confirm_ready():
-        return ""
-    link = site_root() + "verify/" + confirm.make_token(email)
-    return confirm.send_confirm(email, link) or ""
+def send_confirm_link(user):
+    """Emails the confirm link. Returns True when it was sent."""
+    sent = confirm.send_confirm(user["email"], site_root() + "verify/" + confirm.make_token(user))
+    if not sent:
+        accounts.log_event("error", "confirmation email was not sent")
+    return sent
 
 
 @app.route("/check-email")
@@ -867,7 +867,7 @@ def check_email_page():
     email = session.get("pending", "")
     if not email:
         return redirect("/login")
-    return render_template("check_email.html", email=email, note=session.get("note", ""), csrf=csrf_token(), error="")
+    return render_template("check_email.html", email=email, sent=session.get("sent", True), csrf=csrf_token(), error="")
 
 
 @app.route("/resend", methods=["POST"])
@@ -876,22 +876,24 @@ def resend_confirm():
     if not email or request.form.get("csrf") != session.get("csrf"):
         return redirect("/login")
     if not resend_allowed():
-        return render_template("check_email.html", email=email, note="", csrf=csrf_token(),
+        return render_template("check_email.html", email=email, sent=True, csrf=csrf_token(),
                                error="Too many emails asked for. Please wait an hour.")
-    session["note"] = send_confirm_link(email)
+    user = accounts.find_by_email(email)
+    if user is None or user["verified"]:
+        return redirect("/login")
+    session["sent"] = send_confirm_link(user)
     return redirect("/check-email")
 
 
 @app.route("/verify/<token>")
 def verify_email(token):
-    email = confirm.read_token(token)
-    user = accounts.find_by_email(email) if email else None
+    user = confirm.read_token(token)
+    if user and user["verified"]:
+        return redirect("/login")   # already used: a link only logs someone in once
     if user is None:
-        return render_template("check_email.html", email="", note="", csrf=csrf_token(), error=
+        return render_template("check_email.html", email="", sent=False, csrf=csrf_token(), error=
                                "This link is not valid or has run out. Log in and we will send a new one.")
     accounts.set_verified(user["id"])
-    session.pop("pending", None)
-    session.pop("note", None)
     start_session(accounts.get_user(user["id"]))
     return redirect("/welcome")
 
