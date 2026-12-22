@@ -235,3 +235,33 @@
 .intro-bars i { width: 46px; height: 5px; border-radius: 9px; background: var(--line); }
 .intro-bars i.on { background: var(--accent); }
 .intro-skip { position: absolute; top: calc(18px + env(safe-area-inset-top)); right: 20px; min-height: 44px; padding: 0 20px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--text); font: 600 16px var(--sans); cursor: pointer; }
+
+/* The study block fits on one screen: flashcards and quiz side by side. On a phone, one at a time */
+.students { padding-block: 26px; scroll-margin-top: 74px; }
+.students h2 { font-size: clamp(27px, 3.4vw, 42px); margin-bottom: 14px; }
+.study-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; }
+.which { display: none; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+.which button { min-height: 42px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 16px var(--sans); cursor: pointer; }
+.which button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.students .study-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px !important; margin-top: 40px; text-align: left; }
+.students .play-card { padding: 16px; gap: 10px; min-width: 0; }
+.students .play-card .flash-q { font-size: 22px; }
+.students .face.back .flash-q { font-size: 17px; }
+.students .flip { flex: 1; display: flex; }
+.students .flip-in { flex: 1; min-height: 150px; }
+.students #qz-body { min-height: 252px; gap: 9px; }
+.students .qz-options { grid-template-columns: 1fr 1fr; }
+.students .qz-option { padding: 9px 12px; font-size: 15px; }
+.study-chips { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin: 16px 0 0; padding: 0; color: var(--muted); font-size: 15px; }
+.students .study-more { margin-top: 10px; font-size: 16px; }
+@media (max-width: 760px) {
+  .which { display: inline-flex; }
+  .students .study-demo { grid-template-columns: 1fr; margin-top: 16px; }
+  .students .try-it, .show-cards #play-quiz, .show-quiz #play-cards { display: none; }
+  .students .flip-in { min-height: 210px; }
+  .study-chips { gap: 4px 14px; font-size: 14px; margin-top: 14px; }
+}
+@media (min-width: 761px) { .students { max-width: 1060px; padding-block: 20px 14px; } .students .qz-options { grid-template-columns: 1fr; gap: 7px; } .students .study-demo { margin-top: 36px; } .students .study-more { margin-top: 6px; } .study-chips { margin-top: 12px; } }
+@media (max-width: 760px) { .study-chips { display: none; } .students { padding-block: 18px; } .students .flip-in { min-height: 170px; } .students .study-more { padding-bottom: 66px; } }
+.play-hint.big { margin: 0; color: var(--accent); font-size: 18px; font-weight: 700; line-height: 1.3; }
+.flip:disabled .play-hint.big { visibility: hidden; }

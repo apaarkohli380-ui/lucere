@@ -120,6 +120,7 @@ function drawQuiz() {
     const btn = make("button", "qz-option", option);
     btn.addEventListener("click", () => {
       if (i === q.answer) score += 1;
+      body.querySelector(".qz-hint").remove();   // answered: make room for the reason
       [...list.children].forEach((b, n) => { b.disabled = true; if (n === q.answer) b.classList.add("right"); else if (n === i) b.classList.add("wrong"); });
       const next = make("button", "link-btn", question + 1 < QUESTIONS.length ? "Next question" : "See my score");
       next.addEventListener("click", () => { question += 1; drawQuiz(); });
@@ -127,7 +128,8 @@ function drawQuiz() {
     });
     list.append(btn);
   });
-  body.replaceChildren(make("p", "flash-q", q.ask), list);
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  body.replaceChildren(make("p", "flash-q", q.ask), make("p", "play-hint big qz-hint", (touch ? "Tap" : "Click") + " the right option!"), list);
 }
 drawSubjects();
 drawCard();
@@ -169,4 +171,16 @@ drawQuiz();
   setTimeout(finish, 3200);
   intro.addEventListener("click", finish);
   ["wheel", "touchmove", "keydown"].forEach((name) => window.addEventListener(name, finish, { passive: true }));
+})();
+
+// Study block on a phone: flashcards or quiz, one at a time
+(function () {
+  const which = document.getElementById("which"), demo = document.getElementById("study-demo");
+  if (!which || !demo) return;
+  which.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    demo.className = "study-demo show-" + btn.dataset.show;
+    which.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+  });
 })();

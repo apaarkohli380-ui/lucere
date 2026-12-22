@@ -148,38 +148,35 @@
 
     <!-- For students -->
     <section class="section students" id="students">
-      <p class="eyebrow">For students</p>
       <h2>Your study buddy that <em>never</em> runs out.</h2>
-      <p class="section-lead">From tonight's homework to olympiads and board exams. Lucere explains, quizzes you, and turns your notes into revision in seconds.</p>
-      <div class="study-grid">
-        <div class="study-list">
-          <div class="study-item"><span>📝</span><div><h3>Exam-ready notes</h3><p>Clear definitions first, then the "why" and "how" behind them. Ready to write straight into your exam.</p></div></div>
-          <div class="study-item"><span>🃏</span><div><h3>Flashcards in one tap</h3><p>Paste your notes or upload a PDF from class. Lucere makes cards you can flip and revise.</p></div></div>
-          <div class="study-item"><span>✅</span><div><h3>Quizzes that get harder</h3><p>Get a score, see why each answer is right, then say "harder" and keep going.</p></div></div>
-          <div class="study-item"><span>➗</span><div><h3>Maths written properly</h3><p>Fractions, powers and equations shown like your textbook, worked out step by step.</p></div></div>
-          <div class="study-item"><span>💻</span><div><h3>Learn to code</h3><p>Python, JavaScript and websites that run right on the page, so you see what your code does.</p></div></div>
-          <div class="study-item"><span>🏆</span><div><h3>Olympiads, projects and presentations</h3><p>Practice for competitions, research for projects, and slides that look good, ready for class.</p></div></div>
-        </div>
-        <div class="study-demo">
-          <div class="subjects" id="subjects" role="group" aria-label="Pick a subject"></div>
-          <div class="play-card">
-            <p class="try-it">Try it out! <svg viewBox="0 0 70 58" aria-hidden="true"><path d="M6 8c30-6 50 8 48 40"/><path d="M43 37l11 13 11-14"/></svg></p>
-            <div class="play-top"><span class="flash-tag">Flashcards</span><span class="play-count" id="fc-count">1 of 3</span></div>
-            <button type="button" class="flip" id="fc-card">
-              <span class="flip-in">
-                <span class="face front"><span class="flash-q" id="fc-front"></span><span class="play-hint">Tap to flip</span></span>
-                <span class="face back"><span class="flash-q" id="fc-back"></span><span class="play-hint">Did you know it?</span></span>
-              </span>
-            </button>
-            <div class="play-row" id="fc-row"></div>
-          </div>
-          <div class="play-card">
-            <p class="try-it">This one too! <svg viewBox="0 0 70 58" aria-hidden="true"><path d="M6 8c30-6 50 8 48 40"/><path d="M43 37l11 13 11-14"/></svg></p>
-            <div class="play-top"><span class="flash-tag">Quick quiz</span><span class="play-count" id="qz-count">1 of 3</span></div>
-            <div id="qz-body" aria-live="polite"></div>
-          </div>
+      <div class="study-bar">
+        <div class="subjects" id="subjects" role="group" aria-label="Pick a subject"></div>
+        <div class="which" id="which" role="group" aria-label="Flashcards or quiz">
+          <button type="button" data-show="cards" aria-pressed="true">Flashcards</button>
+          <button type="button" data-show="quiz" aria-pressed="false">Quiz</button>
         </div>
       </div>
+      <div class="study-demo show-cards" id="study-demo">
+        <div class="play-card" id="play-cards">
+          <p class="try-it">Try it out! <svg viewBox="0 0 70 58" aria-hidden="true"><path d="M6 8c30-6 50 8 48 40"/><path d="M43 37l11 13 11-14"/></svg></p>
+          <div class="play-top"><span class="flash-tag">Flashcards</span><span class="play-count" id="fc-count">1 of 3</span></div>
+          <button type="button" class="flip" id="fc-card">
+            <span class="flip-in">
+              <span class="face front"><span class="flash-q" id="fc-front"></span><span class="play-hint big">👆 Tap the card to flip it and see the answer!</span></span>
+              <span class="face back"><span class="flash-q" id="fc-back"></span><span class="play-hint">Did you know it?</span></span>
+            </span>
+          </button>
+          <div class="play-row" id="fc-row"></div>
+        </div>
+        <div class="play-card" id="play-quiz">
+          <p class="try-it">This one too! <svg viewBox="0 0 70 58" aria-hidden="true"><path d="M6 8c30-6 50 8 48 40"/><path d="M43 37l11 13 11-14"/></svg></p>
+          <div class="play-top"><span class="flash-tag">Quick quiz</span><span class="play-count" id="qz-count">1 of 3</span></div>
+          <div id="qz-body" aria-live="polite"></div>
+        </div>
+      </div>
+      <ul class="study-chips">
+        <li>📝 Exam-ready notes</li><li>➗ Step-by-step maths</li><li>💻 Learn to code</li><li>🏆 Olympiads</li><li>📊 Projects and slides</li>
+      </ul>
       <p class="study-more">Want these for your own subject? <a href="/signup">Make them from your notes, free</a></p>
     </section>
 
