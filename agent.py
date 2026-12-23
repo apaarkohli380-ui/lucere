@@ -147,6 +147,8 @@ def run_tool(name, args, outputs, hooks):
 
     if name == "create_image":
         description = str(args.get("description", ""))[:1500]
+        if "image_allowed" in hooks and not hooks["image_allowed"]():
+            return {"error": "No more pictures on the homepage today."}
         picture, _ = features.make_picture(description, [])
         if not picture:
             return {"error": "Image creation failed."}

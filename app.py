@@ -37,6 +37,7 @@ import accounts
 import confirm
 from werkzeug.exceptions import HTTPException
 import brain
+import demo
 import impress
 import reminders
 
@@ -257,18 +258,6 @@ def demo_image_allowed():
     return True
 
 
-DEMO_RULES = (
-    "You are Lucere, a friendly free AI helper for students and everyone else. "
-    "This is a short demo on Lucere's homepage, so keep every answer under 150 words. "
-    "Use simple words, short paragraphs and **bold** for key words. You may use '- ' bullet lists. "
-    "Do not use tables or code blocks. Write maths with $...$ inside a sentence and $$...$$ on its own line, "
-    "for example $a = 6\\,\\text{m/s}^2$. Never write maths code without the $ signs. "
-    "If web results are given, use them and cite them like [1]. "
-    "If asked for slides, quizzes, flashcards, files or long code, say that the full Lucere "
-    "can do that once they create a free account, and give a short taste of it here."
-)
-
-
 def search_allowed():
     """Web searches on the owner's TinyFish key are limited per person."""
     if "TINYFISH_API_KEY" in ai.user_keys():
@@ -330,6 +319,8 @@ def load_user():
     g.user_keys = accounts.get_keys(g.user) if g.user else {}
 
     path = request.path
+    if path.startswith("/download/") and session.get("vid") and demo_files.get(path[len("/download/"):]) == session["vid"]:
+        return None      # made on the homepage by this same browser
     if path in OPEN_PATHS or path.startswith(("/static/", "/verify/", "/reset/", "/stop-reminders/")):
         return None
     if g.user is None:
@@ -547,10 +538,37 @@ def home():
     return render_template("index.html", data=data, user_email=g.user["email"])
 
 
+demo_files = {}   # {file name: which visitor made it}, so they can download it without an account
+
+
+def demo_file(title, body, fmt, rows=None):
+    """A file made on the homepage. Only the browser that asked for it can download it."""
+    file = export_file(title, body, fmt, rows)
+    return remember_demo_file(file) if file else None
+
+
+def remember_demo_file(file):
+    while len(demo_files) > 1000:
+        demo_files.pop(next(iter(demo_files)))
+    demo_files[file["url"].split("/download/")[1].split("?")[0]] = session["vid"]
+    return file
+
+
+def agent_allowed():
+    """The homepage agent uses many AI calls, so all visitors together get a fixed number a day."""
+    with usage_lock:
+        count = used_today("trial:demo-agent")
+        if count >= demo.BIG_JOBS_A_DAY:
+            return False
+        usage["trial:demo-agent"] = {"day": date.today().isoformat(), "count": count + 1}
+        save_usage()
+    return True
+
+
 @app.route("/try", methods=["POST"])
 def try_chat():
-    """The chat on the homepage: a few free messages before signing up.
-    It has the real things: Fast, Normal and Deep, web search, and pictures."""
+    """The chat on the homepage: a few free messages before signing up, with everything Lucere can do (demo.py).
+    Sends one JSON line for each step while it works, like /agent does."""
     if request.headers.get("X-Lucere") != "1":
         return jsonify({"error": "Blocked a request that did not come from Lucere."}), 403
     data = get_data()
@@ -564,41 +582,36 @@ def try_chat():
     history = ai.clean_history(data.get("history"), limit=6)
     for item in history:
         item["text"] = item["text"][:2000]
+    hooks = {"search": limited_search, "export": demo_file, "image_allowed": demo_image_allowed, "agent_allowed": agent_allowed,
+             "save_file": lambda text, title, extension: remember_demo_file(save_text_file(text, title, extension))}
 
-    # A picture?
-    if features.wants_image(message, history) and demo_image_allowed():
-        picture, _ = features.make_picture(message, history, check=False)
-        if picture:
-            return jsonify({"reply": "Here is your image! With a free account you can make lots more, and edit your own photos too.",
-                            "images": [features.save_image(picture)], "sources": [], "left": demo_left()})
+    def events():
+        g.user, g.user_keys = None, {}
+        done = None
+        try:
+            done = yield from lines(demo.work(message, history, data.get("mode"), data.get("search") is True, data.get("tutor") is True, hooks))
+        except Exception as problem:   # the stream already started, so report the problem inside it
+            print(f"Homepage chat failed: {type(problem).__name__}")
+        if done is None:
+            give_back_demo()
+            yield json.dumps({"type": "error", "error": "The AI is busy right now. Please try again in a minute.", "left": demo_left()}) + "\n"
+            return
+        done["sources"] = [{"title": r.get("title", ""), "url": r.get("url", "")} for r in done["sources"]]
+        done["suggest_search"] = "" if done["sources"] or done["docs"] or done["code"] else suggest_search(message, done["reply"], history, data)
+        yield json.dumps(dict(done, type="done", left=demo_left()), ensure_ascii=False) + "\n"
 
-    rules = DEMO_RULES
-    text = message
-    sources, note = [], ""
-    if data.get("search") or brain.needs_search(message):   # "who is the PM" always needs a fresh look
-        results, _ = features.smart_search(message, history, limited_search)
-        if results:
-            sources = results[:5]
-            text = message + "\n\n" + features.results_as_text(sources)
-            rules = rules + " " + ai.SEARCH_RULES
-        else:
-            note = "Web search was not available, so this answer is from the AI alone."
+    return Response(stream_with_context(events()), mimetype="application/x-ndjson",
+                    headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
-    contents = history + [{"role": "user", "text": text}]
-    mode = data.get("mode")
-    if mode == "deep":
-        reply = ai.ask_deep(contents, rules)
-    elif mode == "normal":
-        reply = ai.ask_ai(ai.NORMAL_PLAN, contents, rules)
-    else:
-        reply = ai.ask_ai(ai.FAST_PLAN, contents, rules)
 
-    if not reply:
-        give_back_demo()
-        return jsonify({"error": "The AI is busy right now. Please try again in a minute.", "left": demo_left()}), 503
-    return jsonify({"reply": reply, "sources": [{"title": r.get("title", ""), "url": r.get("url", "")} for r in sources],
-                    "note": note, "left": demo_left(),
-                    "suggest_search": "" if sources else suggest_search(message, reply, history, data)})
+def lines(work):
+    """Turn each step into one line of JSON. Returns what the work returned."""
+    while True:
+        try:
+            event = next(work)
+        except StopIteration as finished:
+            return finished.value
+        yield json.dumps(event, ensure_ascii=False) + "\n"
 
 
 @app.route("/signup", methods=["GET", "POST"])

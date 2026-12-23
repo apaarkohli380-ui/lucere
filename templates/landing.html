@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lucere · Your free AI for everything</title>
-  <meta name="description" content="Lucere is a free AI helper for chat, studies, code, images, documents and tasks. Bring your own free keys and use the best free AI models.">
+  <meta name="description" content="Lucere is a free AI helper with an AI tutor, exam reminders, notes, flashcards and quizzes, plus chat, code, images and documents. Bring your own free keys and use the best free AI models.">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
   <script>
@@ -52,17 +52,18 @@
       <div class="bit b-code" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><code>score = 0<br>while playing:<br>&nbsp;&nbsp;score += 1</code></div>
       <div class="bit b-quiz" aria-hidden="true"><small>Which gas do plants give out?</small><span>Nitrogen</span><span class="right">Oxygen ✓</span></div>
       <p class="intro-one" aria-label="1 single AI for all your tasks"><span aria-hidden="true">1 single AI<br>for <b id="intro-word">all your tasks</b></span></p>
-      <p class="intro-list">Chat, pictures, slides, documents, homework, quizzes, code, web search, voice and an agent.</p>
+      <p class="intro-list">An AI tutor, exam calendar, homework, quizzes, slides, pictures, documents, code, web search, voice and an agent.</p>
     </div>
     <div class="intro-slide flood study">
       <p class="intro-label">For students</p>
       <p class="get-it" aria-label="From I don't get it, to oh, now I get it"><span class="dont" aria-hidden="true">I don't get it.<svg viewBox="0 0 400 40" preserveAspectRatio="none"><path pathLength="1" d="M4 26C70 10 120 34 190 18s130 14 206-2"/></svg></span><span class="now-i" aria-hidden="true">Oh, now I get it!</span></p>
       <div class="desk" aria-hidden="true">
+        <div class="nb-paper p-tutor"><small>AI tutor</small><span class="t-ask">2x + 6 = 14. What do we do first?</span><span class="t-you">Take away 6?</span><span class="nb-mark">Yes! Your turn ✓</span></div>
         <div class="nb-paper p-card"><span class="nb-turn"><span class="nb-side q"><small>Flashcard</small>What does a chloroplast do?</span><span class="nb-side a"><small>Answer</small>Makes food for the plant using sunlight</span></span></div>
-        <div class="nb-paper p-maths"><small>Step by step</small><span>2x + 6 = 14</span><span>2x = 8</span><span class="nb-mark">x = 4 ✓</span></div>
         <div class="nb-paper p-quiz"><small>Quiz</small><span>Photosynthesis <i>✓</i></span><span>Prime numbers <i>✓</i></span><span>Metaphors <i>✓</i></span><b>3/3</b></div>
+        <div class="nb-paper p-dates"><small>Exam calendar</small><span>Physics exam <i>in 7 days</i></span><span>Maths homework <i class="soon">tomorrow</i></span><span class="bell">We'll remind you!</span></div>
       </div>
-      <p class="study-line">Exam-ready notes, flashcards, quizzes, step-by-step maths and olympiad practice.</p>
+      <p class="study-line">An AI tutor that guides you, reminders before every exam, plus notes, flashcards, quizzes and olympiad practice.</p>
     </div>
     <div class="intro-slide flood two">
       <p class="intro-label">Every year, free:</p>
@@ -110,8 +111,8 @@
   <main>
     <!-- Hero: the big numbers -->
     <section class="hero-site">
-      <p class="top-line"><span><b>1 AI</b> for everything</span><span><b>18 billion</b> free tokens a year*</span><span><b>2,800+</b> images a month*</span><span><b>AED 0</b></span></p>
-      <h1 class="start-title">Try it out for free</h1>
+      <p class="top-line"><span><b>1 AI</b> for everything</span><span><b>AI tutor</b> that guides you</span><span><b>Exam</b> reminders</span><span><b>18 billion</b> free tokens a year*</span><span><b>AED 0</b></span></p>
+      <h1 class="start-title">Study and work smarter</h1>
       <div class="hero-actions start-actions">
         <a class="btn-primary big" href="/signup">Create your free account</a>
         {% if google %}<a class="google-btn big" href="/auth/google">
@@ -122,21 +123,25 @@
       {% if google %}<p class="start-login">Already have an account? <a href="/login">Log in</a></p>{% endif %}
 
       <!-- Try it now: a real chat, a few free messages -->
-      <div class="demo" id="demo">
+      <div class="demo" id="demo" data-left="{{ demo_left }}" data-total="{{ demo_total }}">
         <div class="demo-head">
           <span class="demo-dot"></span>
-          <strong>Try Lucere now</strong>
+          <strong>Try it out for free</strong>
           <span class="demo-left" id="demo-left">{{ demo_left }} of {{ demo_total }} free messages left</span>
         </div>
         <div class="demo-thread" id="demo-thread" aria-live="polite">
-          <div class="demo-msg ai">Hi! I'm Lucere. Ask me anything: homework, a tricky idea, a plan for your project. No account needed for your first {{ demo_total }} messages.</div>
+          <div class="demo-msg ai"><strong>This is the real Lucere.</strong> Give it any job and watch it work, step by step. No account needed.</div>
         </div>
         <div class="demo-chips" id="demo-chips">
-          <button type="button">Explain photosynthesis simply</button>
-          <button type="button">Give me 3 tips to revise for exams</button>
-          <button type="button">What is 3/4 + 2/3? Show the steps</button>
-          <button type="button" data-search="1">What's the weather in Dubai this week?</button>
-          <button type="button">Draw a cosy study desk at sunset</button>
+          <button type="button" data-ask="Research electric cars, then make me slides about them">🤖 Research electric cars and make slides</button>
+          <button type="button" data-ask="Teach me photosynthesis" data-tutor="1">🎓 Teach me photosynthesis</button>
+          <button type="button" data-ask="Make a space shooter game I can play">🎮 Make a space game</button>
+          <button type="button" data-ask="Quiz me on World War 2">✅ Quiz me on World War 2</button>
+          <button type="button" data-ask="Plan 5 days of revision for my maths exam, and save it as a PDF">📅 Plan my revision</button>
+          <button type="button" data-ask="Draw a cosy study desk at sunset">🎨 Draw a study desk</button>
+          <button type="button" data-ask="Make flashcards on the water cycle">🃏 Flashcards on the water cycle</button>
+          <button type="button" data-ask="What is 3/4 + 2/3? Show the steps">➗ 3/4 + 2/3, step by step</button>
+          <button type="button" data-ask="What's the weather in Dubai this week?" data-search="1">🌐 Weather in Dubai</button>
         </div>
         <div class="demo-controls" id="demo-controls" {% if demo_left == 0 %}hidden{% endif %}>
           <div class="demo-modes" role="radiogroup" aria-label="Answer mode">
@@ -144,15 +149,16 @@
             <button type="button" data-mode="normal" role="radio" aria-checked="true" class="on" title="Best for most things">Normal</button>
             <button type="button" data-mode="deep" role="radio" aria-checked="false" title="Thinks harder and double-checks">🧠 Deep</button>
           </div>
-          <button type="button" class="demo-search" id="demo-search" aria-pressed="false" title="Search the web for up-to-date answers">🌐 Search the web</button>
-          <span class="demo-tip">Try: "draw a cat astronaut"</span>
+          <button type="button" class="demo-search" id="demo-search" aria-pressed="false" title="Search the web for up-to-date answers">🌐 Search</button>
+          <button type="button" class="demo-search" id="demo-tutor" aria-pressed="false" title="Guides you to the answer, one step at a time">🎓 AI tutor</button>
+          <span class="demo-tip">Slides, games, quizzes, pictures, research: just ask</span>
         </div>
         <form class="demo-box" id="demo-form" {% if demo_left == 0 %}hidden{% endif %}>
           <input id="demo-input" maxlength="1000" autocomplete="off" placeholder="Ask anything…" aria-label="Your message">
           <button class="demo-send" type="submit" aria-label="Send">↑</button>
         </form>
         <div class="demo-end" id="demo-end" {% if demo_left != 0 %}hidden{% endif %}>
-          <p><strong>Enjoying it?</strong> Create a free account to keep chatting, plus slides, images, quizzes, code and more.</p>
+          <p><strong>Enjoying it?</strong> Create a free account to keep chatting, plus your AI tutor, exam reminders, quizzes, slides, images and more.</p>
           <div class="hero-actions">
             <a class="btn-primary" href="/signup">Create your free account</a>
             {% if google %}<a class="google-btn" href="/auth/google">Continue with Google</a>{% else %}<a class="link-btn" href="/login">Log in</a>{% endif %}
@@ -341,160 +347,7 @@
       });
     })();
   </script>
-  <script>
-    // The homepage chat
-    (function () {
-      var thread = document.getElementById("demo-thread"), form = document.getElementById("demo-form"),
-          input = document.getElementById("demo-input"), left = document.getElementById("demo-left"),
-          chips = document.getElementById("demo-chips"), history = [], busy = false,
-          mode = "normal", search = false, searchBtn = document.getElementById("demo-search");
-      document.querySelectorAll(".demo-modes button").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          mode = btn.dataset.mode;
-          document.querySelectorAll(".demo-modes button").forEach(function (b) {
-            b.classList.toggle("on", b === btn); b.setAttribute("aria-checked", b === btn ? "true" : "false");
-          });
-        });
-      });
-      function setSearch(on) { search = on; searchBtn.classList.toggle("on", on); searchBtn.setAttribute("aria-pressed", on ? "true" : "false"); }
-      searchBtn.addEventListener("click", function () { setSearch(!search); });
-      var total = {{ demo_total }};
-      if ({{ demo_left }} === 0) chips.hidden = true;
-
-      function escapeHtml(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-      // Maths: real formulas ($…$, $$…$$, \[…\]) are drawn by KaTeX; stray maths code is tidied
-      // Maths the AI wrote WITHOUT $ signs (like 0\ \text{m/s}^{2}) would show as code.
-      // Turn the common bits into normal symbols: m/s², ×, √, π, ½ …
-      var SUPERSCRIPT = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "n": "ⁿ" };
-      var SUBSCRIPT = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉" };
-      var MATH_WORDS = { times: "×", cdot: "·", div: "÷", pm: "±", le: "≤", leq: "≤", ge: "≥", geq: "≥", ne: "≠", neq: "≠",
-        approx: "≈", infty: "∞", pi: "π", theta: "θ", alpha: "α", beta: "β", gamma: "γ", Delta: "Δ", delta: "δ", lambda: "λ",
-        mu: "μ", sigma: "σ", omega: "ω", Omega: "Ω", circ: "°", degree: "°", rightarrow: "→", to: "→", quad: " ", qquad: " ",
-        cdots: "⋯", ldots: "…", dots: "…", left: "", right: "" };
-      function tidyBareMaths(line) {
-        if (line.indexOf("\\") === -1 && !/\^\{|\^[0-9n]/.test(line)) return line;
-        // Leave real maths ($…$ and \(…\)) for the maths drawer
-        return line.split(/(\$[^$\n]+\$|\\\([^\n]+?\\\)|`[^`\n]+`)/).map((part, i) => {
-          if (i % 2 === 1) return part;
-          let t = part;
-          for (let round = 0; round < 3; round++) {
-            t = t.replace(/\\(?:text|mathrm|mathbf|textbf|operatorname|mbox)\{([^{}]*)\}/g, "$1")
-              .replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (a.length > 1 ? "(" + a + ")" : a) + "/" + (b.length > 1 ? "(" + b + ")" : b))
-              .replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
-          }
-          t = t.replace(/\\([a-zA-Z]+)\b/g, (m, word) => (word in MATH_WORDS ? MATH_WORDS[word] : m))
-            .replace(/\\[ ,;:!]/g, " ")
-            .replace(/\^\{([0-9+\-n]+)\}|\^([0-9n])/g, (m, a, b) => (a || b).split("").map((c) => SUPERSCRIPT[c] || c).join(""))
-            .replace(/_\{([0-9]+)\}/g, (m, a) => a.split("").map((c) => SUBSCRIPT[c] || c).join(""));
-          return t;
-        }).join("");
-      }
-
-      function inline(t) {
-        t = escapeHtml(tidyBareMaths(t)).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-        return t.replace(/(^|[^\w*$\\])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])/g, "$1<em>$2</em>");
-      }
-      function format(text) {
-        text = String(text).replace(/^```.*$/gm, "");
-        var parts = text.split(/(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\])/), html = "";
-        parts.forEach(function (part, i) {
-          if (i % 2 === 1) { html += '<div class="demo-math">' + escapeHtml(part.replace(/\s*\n\s*/g, " ")) + "</div>"; return; }
-          var inList = false;
-          part.split("\n").forEach(function (line) {
-            line = line.replace(/^#+\s*/, "");
-            var item = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
-            if (item) { if (!inList) { html += "<ul>"; inList = true; } html += "<li>" + inline(item[1]) + "</li>"; return; }
-            if (inList) { html += "</ul>"; inList = false; }
-            if (line.trim()) html += "<p>" + inline(line) + "</p>";
-          });
-          if (inList) html += "</ul>";
-        });
-        return html;
-      }
-      function drawMaths(el) {
-        if (typeof window.renderMathInElement !== "function") return;
-        try {
-          window.renderMathInElement(el, { throwOnError: false, delimiters: [
-            { left: "$$", right: "$$", display: true }, { left: "\\[", right: "\\]", display: true },
-            { left: "$", right: "$", display: false }, { left: "\\(", right: "\\)", display: false } ] });
-        } catch (e) { /* leave the text as it is */ }
-      }
-      function add(role, text, isHtml) {
-        var div = document.createElement("div");
-        div.className = "demo-msg " + role;
-        if (isHtml) div.innerHTML = text; else div.textContent = text;
-        thread.appendChild(div);
-        thread.scrollTop = thread.scrollHeight;
-        return div;
-      }
-      function showLeft(n) {
-        left.textContent = n + " of " + total + " free messages left";
-        if (n <= 0) {
-          form.hidden = true; chips.hidden = true; document.getElementById("demo-controls").hidden = true;
-          document.getElementById("demo-end").hidden = false;
-        }
-      }
-      async function send(text) {
-        text = text.trim();
-        if (!text || busy) return;
-        busy = true; chips.hidden = true; input.value = "";
-        add("user", text);
-        var thinking = add("ai thinking", search ? "Searching the web…" : mode === "deep" ? "Thinking hard and double-checking…" : "Thinking…");
-        try {
-          var res = await fetch("/try", { method: "POST",
-            headers: { "Content-Type": "application/json", "X-Lucere": "1" },
-            body: JSON.stringify({ message: text, history: history, mode: mode, search: search }) });
-          var data = {};
-          try { data = await res.json(); } catch (e) {}
-          thinking.remove();
-          if (res.ok) {
-            var box = add("ai", format(data.reply), true);
-            drawMaths(box);
-            (data.images || []).forEach(function (src) {
-              if (!/^\/static\/images\/[\w.-]+$/.test(src)) return;
-              var img = document.createElement("img"); img.src = src; img.alt = "Picture made by Lucere"; img.className = "demo-img";
-              img.onload = function () { thread.scrollTop = thread.scrollHeight; };
-              box.appendChild(img);
-            });
-            var links = (data.sources || []).filter(function (r) { return /^https?:\/\//.test(r.url || ""); });
-            if (links.length) {
-              var list = document.createElement("div"); list.className = "demo-sources";
-              links.forEach(function (r, i) {
-                var a = document.createElement("a"); a.href = r.url; a.target = "_blank"; a.rel = "noopener noreferrer";
-                a.textContent = "[" + (i + 1) + "] " + (r.title || r.url).slice(0, 60);
-                list.appendChild(a);
-              });
-              box.appendChild(list);
-            }
-            if (data.note) { var n = document.createElement("p"); n.className = "demo-note"; n.textContent = data.note; box.appendChild(n); }
-            if (data.suggest_search && Number(data.left) > 0) {
-              var offer = document.createElement("button");
-              offer.type = "button"; offer.className = "demo-offer";
-              offer.textContent = "🌐 This may have changed. Search the web for the latest";
-              var query = data.suggest_search;
-              offer.addEventListener("click", function () { offer.remove(); setSearch(true); send(query); });
-              box.appendChild(offer);
-            }
-            history.push({ role: "user", text: text }, { role: "model", text: data.reply });
-          } else {
-            add("ai note", data.error || "Something went wrong. Please try again.");
-          }
-          if (typeof data.left === "number") showLeft(data.left);
-        } catch (e) {
-          thinking.remove();
-          add("ai note", "Could not reach Lucere. Check your internet and try again.");
-        }
-        busy = false;
-        if (!form.hidden) input.focus();
-      }
-      form.addEventListener("submit", function (e) { e.preventDefault(); send(input.value); });
-      chips.addEventListener("click", function (e) {
-        if (e.target.tagName !== "BUTTON") return;
-        if (e.target.dataset.search) setSearch(true);
-        send(e.target.textContent);
-      });
-    })();
-  </script>
+  <script defer src="{{ url_for('static', filename='demo.js') }}"></script>
   <a class="try-tab" id="try-tab" href="#demo">Try it out for free</a>
 </body>
 </html>

@@ -152,7 +152,7 @@ drawQuiz();
 (function () {
   const root = document.documentElement, intro = document.getElementById("intro"), why = document.getElementById("why");
   if (!intro) return;
-  const TIMES = [4500, 4500, 4200], STEP = 360;   // how long each slide stays, and each word on slide 1 (1000 = 1 second)
+  const TIMES = [4500, 5500, 4200], STEP = 360;   // how long each slide stays, and each word on slide 1 (1000 = 1 second)
   const slides = [...intro.querySelectorAll(".intro-slide")], bars = [...intro.querySelectorAll(".intro-bars i")];
   const back = intro.querySelector(".back"), next = intro.querySelector(".next");
   const word = document.getElementById("intro-word"), count = document.getElementById("intro-count");
