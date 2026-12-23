@@ -1082,3 +1082,69 @@ a.pill { display: inline-block; text-decoration: none; }
 .connect #connect-go { width: 100%; padding: 17px; border-radius: 999px; font-size: 20px; font-weight: 700; text-align: center; text-decoration: none; }
 .connect .hint { margin: 0; }
 .connect .link { min-height: 44px; border: 0; background: none; color: var(--muted); text-decoration: underline; }
+
+/* ============ AI tutor and calendar (planner.js) ============ */
+.tutor-badge { width: fit-content; margin: 0 auto 10px; padding: 5px 6px 5px 14px; border-radius: 999px; background: var(--good-soft); font-size: 13px; }
+.tutor-badge button { margin-left: 4px; padding: 3px 10px; border: 0; border-radius: 999px; background: var(--panel); font-size: 12.5px; }
+.ask-card { margin: 0 0 12px; padding: 14px 18px; border: 1px solid var(--accent); border-radius: 18px; background: var(--panel); text-align: left; }
+.ask-card p { margin: 0 0 12px; }
+.ask-card .btn-primary { margin: 0; }
+.ask-card.slim { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 9px 10px 9px 16px; }
+.ask-card.slim p { margin: 0; }
+.ask-card.slim .btn-primary { padding: 7px 16px; }
+.tutor-row { display: none; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.msg-ai:last-child .tutor-row { display: flex; }
+
+.due { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -10px 0 20px; }
+.due-item { padding: 6px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 14px; }
+.due-item.soon { border-color: var(--accent); }
+.due-count { margin-left: auto; min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 600; text-align: center; }
+
+.date-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.date-form .grow { flex: 1 1 220px; }
+.date-form .btn-primary { margin: 0; }
+.date-form input, .date-form select { height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 16px; font-weight: 400; }
+[data-theme="dark"] .date-form input { color-scheme: dark; }
+.cal-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; margin-top: 24px; }
+.cal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; margin-bottom: 10px; }
+.cal-top h2 { margin: 0; font-size: 24px; }
+.cal-top .check-row { font-weight: 400; font-size: 13px; color: var(--muted); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.cal-head { text-align: center; font-size: 12px; color: var(--muted); }
+.cal-day { display: flex; flex-direction: column; gap: 3px; min-height: 68px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); text-align: left; overflow: hidden; }
+.cal-day b { font-size: 13px; font-weight: 500; }
+.cal-day.today b { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); text-align: center; line-height: 22px; }
+.cal-day.picked, .cal-day:hover { border-color: var(--accent); }
+.cal-tag { overflow: hidden; padding: 1px 5px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-style: normal; white-space: nowrap; text-overflow: ellipsis; }
+.cal-tag.homework { background: var(--good-soft); color: var(--good); }
+.cal-tag.other { background: var(--line); color: var(--text); }
+.cal-tag.done, .date-row.done strong { opacity: .55; text-decoration: line-through; }
+.date-row { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.date-row .what { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.date-row .line { font-size: 13.5px; color: var(--muted); }
+.date-row .soon { color: var(--accent); }
+.date-row .pill { padding: 5px 12px; font-size: 13px; }
+@media (max-width: 860px) { .cal-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .tutor-badge span { display: none; }
+  .cal-day { min-height: 50px; padding: 4px; }
+  .cal-tag { height: 6px; padding: 0; color: transparent !important; background: var(--accent); }
+  .cal-tag.homework { background: var(--good); }
+  .date-form .field { flex: 1 1 130px; min-width: 0; }
+  .date-form .field input, .date-form select { width: 100%; }
+}
+.ask-card .link { min-height: 36px; border: 0; background: none; color: var(--muted); font-size: 13.5px; text-decoration: underline; }
+.date-form .btn-primary { align-self: flex-end; height: 44px; padding-block: 0; }
+.chat-view:has(#tutor-ask:not(.hidden)) .pills { display: none; }      /* one question at a time */
+@media (max-width: 760px) {
+  .chat-view:has(#tutor-ask:not(.hidden)) .hero .sub, .chat-view:has(#tutor-ask:not(.hidden)) .due { display: none; }
+  .date-form .grow { flex-basis: 100%; }
+  .composer-row { flex-wrap: nowrap; gap: 3px; }
+  .composer-row .mode { padding: 4px 6px; }
+  .composer-row .search-toggle { padding: 0 6px; flex-shrink: 0; }
+  .composer-row .round { width: 32px; height: 32px; }
+  .chat-view:not(.chatting) { justify-content: flex-start; overflow-y: auto; }    /* small phones: scroll, never cut off the top */
+  .hero:has(.due:not(.hidden)) .sub, .due-item:nth-child(n+3) { display: none; }
+  .due { margin-top: 4px; }
+}
+@media (max-width: 380px) { .composer-row .mode { padding: 4px 4px; font-size: 12px; } .composer-row .spacer { flex: 0; } .composer { padding-left: 11px; padding-right: 11px; } }

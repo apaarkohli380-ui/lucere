@@ -19,7 +19,8 @@ function newId() {
 /* Your account's saved data arrives with the page. Put it in this browser
    (replacing anything left here by someone else), then keep it in sync. */
 const SYNC_KEYS = ["lucere-chats", "lucere-projects", "lucere-library", 
-                   "lucere-name", "lucere-mode", "lucere-search", "lucere-auto", "lucere-memory"];
+                   "lucere-name", "lucere-mode", "lucere-search", "lucere-auto", "lucere-memory",
+                   "lucere-dates", "lucere-remind", "lucere-tutor"];
 (function loadAccountData() {
   if (!window.LUCERE_DATA) return;
   try {
@@ -312,6 +313,7 @@ async function refreshInfo() {
   } catch (e) {
     return;
   }
+  $("cal-mail-row").classList.toggle("hidden", !serverInfo.mail);
   const note = $("foot-note");
   if (serverInfo.public && serverInfo.trial_left !== null) {
     note.innerHTML = "";
@@ -329,10 +331,10 @@ async function refreshInfo() {
 
 /* ---------- 4. Views and sidebar ---------- */
 
-const VIEWS = ["chat-view", "projects-view", "library-view", "doc-view", "cards-view", "quiz-view"];
+const VIEWS = ["chat-view", "projects-view", "library-view", "doc-view", "cards-view", "quiz-view", "calendar-view"];
 const VIEW_TITLES = {
   "chat-view": "Chat", "projects-view": "Projects", "library-view": "Library", "doc-view": "Library",
-  "cards-view": "Flashcards", "quiz-view": "Quiz",
+  "cards-view": "Flashcards", "quiz-view": "Quiz", "calendar-view": "Calendar",
 };
 const SPACE_NAMES = { chat: "Chat", study: "Study space", code: "Code space", agent: "Agent" };
 let currentView = "chat-view";
@@ -684,6 +686,8 @@ function startNewChat(projectId) {
   setChatting(false);
   enterSpace("chat");
   clearAttachment();
+  tutorAsked = false;
+  $("date-offer").classList.add("hidden");
   showView("chat-view");
   renderChatList();
   box.focus();
@@ -1206,6 +1210,7 @@ function fillAiBubble(el, text, extra) {
   }
 
   const madeSomething = (extra.docs || []).length || (extra.files || []).length || images.length;
+  if (extra.tutor) el.append(tutorButtons());
   if (!madeSomething && text) el.append(answerActions(text));
 }
 
@@ -1516,6 +1521,7 @@ function enterSpace(space) {
   badge.textContent = { study: "Study space", code: "Code space · coding models", agent: "Agent · plans and uses tools" }[space] || "";
   $("modes").classList.toggle("hidden", space === "agent");
   $("search-toggle").classList.toggle("hidden", space === "agent");
+  if (window.plannerReady) { drawTutor(); closeTutorAsk(); }
   box.placeholder = placeholderNow();
   showView("chat-view");
 }
@@ -1843,6 +1849,10 @@ function send() {
   const text = box.value.trim();
   if (pendingAction) return makeThing(pendingAction, text);
   if (currentSpace === "agent") return runAgent(text);
+  if (text && !$("tutor-ask").classList.contains("hidden")) closeTutorAsk();   // sent again without choosing: just answer
+  else if (text && askAboutTutor(text)) return;
+  // The tutor's back-and-forth goes straight to the chat. "Make me flashcards" still makes flashcards
+  if (tutorOn && currentSpace !== "code" && !WANTS_A_THING.test(text)) return sendChat(text, { decided: true });
   if ((currentSpace === "chat" || currentSpace === "study") && autoTools) return smartSend(text);
   return sendChat(text);
 }
@@ -1975,6 +1985,7 @@ async function sendChat(text, opts) {
   const useSearch = opts.search === undefined ? searchOn : opts.search;
   const space = opts.space || (currentSpace === "code" ? "code" : "chat");
   const photo = attachment && attachment.kind === "photo" ? attachment : null;
+  const tutor = space !== "code" && (opts.tutor || tutorOn);
   if (!text && !photo) {
     if (attachment) toast("Type what you want to know about the file.");
     return;
@@ -1993,6 +2004,7 @@ async function sendChat(text, opts) {
 
   if (opts.shown) shown = opts.shown;
   const earlier = earlierMessages();
+  offerDate(question);
   box.value = "";
   clearAttachment();
   setChatting(true);
@@ -2014,6 +2026,8 @@ async function sendChat(text, opts) {
       memory: memoryToSend(),
       things: thingsToSend(chatThings()),
       decided: opts.decided === true,
+      tutor,
+      dates: datesToSend(),
     });
     thinking.done();
     const extra = { sources: data.sources || [], note: data.note || "", searched: data.searched || [] };
@@ -2022,6 +2036,7 @@ async function sendChat(text, opts) {
     if (Array.isArray(data.images) && data.images.length) extra.images = data.images;
     if (data.image_prompt) extra.context = data.reply + " I made it from this description: " + data.image_prompt;
     if (data.edited) extra.edited = true;
+    if (tutor && !extra.images) extra.tutor = true;
     fillAiBubble(thinking.el, data.reply, extra);
     autoOpenCanvas(thinking.el);
     const saved = rememberExchange({ role: "user", text: full, shown }, Object.assign({ role: "model", text: data.reply }, extra), question);
@@ -2123,7 +2138,7 @@ async function runAgent(text, auto) {
 
   try {
     const data = await streamEvents("/agent", {
-      task, history: earlier, instructions: projectInstructions(), memory: memoryToSend(), things: thingsToSend(chatThings()),
+      task, history: earlier, instructions: projectInstructions(), memory: memoryToSend(), dates: datesToSend(), things: thingsToSend(chatThings()),
     }, onEvent);
     live.remove();
     thinking.done();
@@ -2178,7 +2193,7 @@ const ACTION_WAIT = {
 // Ask the server for a document or study tool, then save it in the Library
 async function makeDocument(action, topic, source, more) {
   // "more" can hold: request (the person's own words), history, change + previous (for "harder"), title
-  const body = Object.assign({ topic, source, instructions: projectInstructions() }, more || {});
+  const body = Object.assign({ topic, source, instructions: projectInstructions(), dates: datesToSend() }, more || {});
   if (action === "slides" || action === "report") {
     const d = await api("/document", Object.assign({ kind: action }, body));
     return saveDocument(d.title, d.body, action);

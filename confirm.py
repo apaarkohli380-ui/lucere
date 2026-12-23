@@ -1,4 +1,4 @@
-"""Sends the 'confirm your email' and 'forgot password' messages, and makes the links inside them.
+"""Sends the 'confirm your email', 'forgot password' and reminder messages, and makes the links inside them.
 
 The email itself is sent by a small Google Apps Script in the owner's Google account,
 because free Render websites are not allowed to send email directly.
@@ -46,11 +46,12 @@ def read_token(token, kind="confirm"):
     return user
 
 
-def send_link(to, link, kind="confirm"):
-    """Asks the Google script to send the email. Returns True when it was sent."""
+def send_link(to, link, kind="confirm", text=""):
+    """Asks the Google script to send the email. Returns True when it was sent.
+    Reminders also bring their own text."""
     url, secret = mail_settings()
     try:
-        answer = requests.post(url, json={"secret": secret, "to": to, "link": link, "kind": kind}, timeout=30)
+        answer = requests.post(url, json={"secret": secret, "to": to, "link": link, "kind": kind, "text": text}, timeout=30)
         result = answer.json()
         if result.get("ok") is True:
             return True

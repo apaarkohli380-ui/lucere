@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='impress.css') }}">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='planner.js') }}"></script>
   <script defer src="{{ url_for('static', filename='impress.js') }}"></script>
   <script defer src="{{ url_for('static', filename='tour.js') }}"></script>
 </head>
@@ -65,6 +66,11 @@
       <button class="nav-item" id="side-study" data-space="study">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 2 3 3 6 3s6-1 6-3V9"/></svg>
         Study space
+      </button>
+      <button class="nav-item" id="side-calendar" data-view="calendar-view">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        Calendar
+        <span class="due-count hidden" id="due-count"></span>
       </button>
       <button class="nav-item" id="side-code" data-space="code">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>
@@ -102,6 +108,7 @@
       <div class="hero">
         <h1 id="greeting">What shall we work on?</h1>
         <p class="sub" id="hero-sub">Ask anything: daily questions, writing, maths, code or studies.</p>
+        <div class="due hidden" id="due" aria-label="Coming up"></div>
       </div>
 
       <div class="thread" id="thread"></div>
@@ -113,6 +120,26 @@
           <button type="button" id="key-bar-close" aria-label="Close">×</button>
         </div>
         <div class="space-badge hidden" id="space-badge"></div>
+        <div class="tutor-badge hidden" id="tutor-badge">🎓 <b>AI tutor is on.</b> <span>It guides you step by step.</span> <button type="button" id="tutor-off">Switch off</button></div>
+
+        <!-- Asked once in a chat, after "teach me…" or a homework question -->
+        <div class="ask-card hidden" id="tutor-ask" role="group" aria-label="AI tutor">
+          <p><b>🎓 Learning this for an exam or homework?</b><br>Switch on the AI tutor. It guides you to the answer, so you can do it yourself. You can switch it off any time.</p>
+          <div class="row-buttons">
+            <button type="button" class="btn-primary" id="tutor-yes">Yes, be my tutor</button>
+            <button type="button" class="pill" id="tutor-no">No, just answer</button>
+            <button type="button" class="link" id="tutor-never">Don't ask again</button>
+          </div>
+        </div>
+
+        <!-- After a message like "my physics exam is on 14 January" -->
+        <div class="ask-card slim hidden" id="date-offer" role="status">
+          <p>📅 <span id="date-offer-text"></span></p>
+          <div class="row-buttons">
+            <button type="button" class="btn-primary" id="date-offer-yes">Add</button>
+            <button type="button" class="pill" id="date-offer-no">No thanks</button>
+          </div>
+        </div>
 
         <div class="composer">
           <div class="attach-chip hidden" id="attach-chip">
@@ -152,6 +179,10 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
               <span>Search</span>
             </button>
+            <button class="search-toggle" id="tutor-toggle" title="AI tutor: guides you to the answer, one step at a time" aria-label="AI tutor">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l10-4 10 4-10 4z"/><path d="M6 10v5c0 2 3 3 6 3s6-1 6-3v-5M22 8v6"/></svg>
+              <span>Tutor</span>
+            </button>
 
             <div class="spacer"></div>
 
@@ -166,6 +197,7 @@
 
         <div class="pills" id="pills-main">
           <button class="pill accent" data-impress>Impress me</button>
+          <button class="pill" id="pill-tutor">🎓 AI tutor</button>
           <button class="pill" data-text="Explain this simply: ">Explain simply</button>
           <button class="pill" data-text="Help me plan my day. Here is what I need to do: ">Plan my day</button>
           <button class="pill" data-make="image">Create an image</button>
@@ -253,6 +285,46 @@
           <button class="pill" data-filter="quiz">Quizzes</button>
         </div>
         <div class="doc-grid" id="doc-list"></div>
+      </div>
+    </section>
+
+    <!-- ---------- CALENDAR (planner.js) ---------- -->
+    <section class="view scroll hidden" id="calendar-view">
+      <div class="page wide">
+        <h1>Calendar</h1>
+        <p class="sub">Add your exams, tests and homework. Lucere remembers them, reminds you, and helps you get ready.</p>
+
+        <form class="date-form" id="date-form">
+          <label class="field grow">What is it? <input id="date-title" maxlength="80" placeholder="Physics exam" autocomplete="off"></label>
+          <label class="field">Type
+            <select id="date-kind">
+              <option value="exam">Exam</option><option value="test">Test</option>
+              <option value="homework">Homework</option><option value="other">Other</option>
+            </select>
+          </label>
+          <label class="field">Date <input type="date" id="date-day"></label>
+          <button class="btn-primary" id="date-add">Add</button>
+        </form>
+
+        <label class="check-row hidden" id="cal-mail-row"><input type="checkbox" id="cal-mail"> Email me reminders
+          <span class="hint">A week before and the day before an exam or test, and the day before homework is due. One email a day at most.</span>
+        </label>
+
+        <div class="cal-cols">
+          <div class="cal-box">
+            <div class="cal-top">
+              <button class="icon-pill" id="cal-back" aria-label="Month before">←</button>
+              <strong id="cal-month"></strong>
+              <button class="icon-pill" id="cal-next" aria-label="Next month">→</button>
+            </div>
+            <div class="cal-grid" id="cal-grid"></div>
+          </div>
+          <div>
+            <div class="cal-top left"><h2>Coming up</h2>
+              <label class="check-row"><input type="checkbox" id="cal-past"> Show old and done</label></div>
+            <div class="list-rows" id="cal-list"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -403,6 +475,19 @@
       <div class="row-buttons end">
         <button class="pill" value="off">Turn it off</button>
         <button class="btn-primary" value="on">Keep it</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= EMAIL REMINDERS (asked once, after the first date) ================= -->
+  <dialog class="modal" id="ask-mail">
+    <form method="dialog" class="modal-inner">
+      <h2>Email you a reminder too?</h2>
+      <p>We'll write to <b id="ask-mail-to"></b> a week before and the day before an exam or test, and the day before homework is due.</p>
+      <p class="hint">One email a day at most. You can switch it off in Calendar, or with the link in every email.</p>
+      <div class="row-buttons end">
+        <button class="pill" value="no">No thanks</button>
+        <button class="btn-primary" value="yes">Yes, email me</button>
       </div>
     </form>
   </dialog>

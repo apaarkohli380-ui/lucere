@@ -333,7 +333,6 @@ def make_picture(message, history, previous=None, earlier="", best=False, check=
     """The whole job: understand, create (or change the earlier picture), look at it, and fix it once if it is wrong.
     Returns (picture bytes, brief). The picture is None if no image model answered."""
     brief = image_brief(message, history, earlier if previous else "", about)
-    print("image brief: " + (brief["understood"] or brief["prompt"])[:150])
 
     def draw(prompt):
         if previous and brief["edit"]:
@@ -346,7 +345,7 @@ def make_picture(message, history, previous=None, earlier="", best=False, check=
     if not picture or not check:
         return picture, brief
     score, fix = check_picture(picture, message, brief)
-    print(f"image check: {score} {fix}")
+    print(f"image check: {score}")   # never print what people asked for
     if score is None or score >= GOOD_ENOUGH or not fix:
         return picture, brief
     second = draw((brief["prompt"][:1150] + " Important: " + fix)[:1500])

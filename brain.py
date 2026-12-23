@@ -406,7 +406,7 @@ def decide(message, history, things, summary=""):
     """The one function the app calls. Always returns a full decision."""
     quick = quick_decision(message, things)
     decision = quick or check_decision(model_decision(message, history, things, summary), message, things)
-    print(f"brain: {decision['action']} ({decision['why']})"
+    print(f"brain: {decision['action']}"
           + (f" target {decision['target']}" if decision["target"] else "")
           + (f" as {decision['format']}" if decision["format"] else ""))
     return decision

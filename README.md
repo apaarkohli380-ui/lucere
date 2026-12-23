@@ -10,6 +10,8 @@ People bring their own free API keys, so it costs nothing to run.
 | **Chat** | Fast, Normal and Deep modes. Deep mode uses a big thinking model, then a second model checks the answer. Maths, bold text, lists and code display properly. |
 | **Web search** | The globe **Search** button adds up-to-date results with numbered sources. |
 | **Photos** | Ask about a photo. Remove a photo's background (optional, see below). |
+| **AI tutor** | Guides you one step at a time instead of giving the answer. Switch it on or off under the chat box. The rules are `TUTOR_RULES` in `ai.py`. |
+| **Calendar** | Exams, tests and homework, with reminders in the app and by email (`reminders.py`, `static/planner.js`). |
 | **Images** | Create images from a description. |
 | **Documents** | Make slides and reports. Preview them as pages or slides, ask Lucere to change any part (with Undo), and download as Word, PDF, PowerPoint or Excel. |
 | **Study space** | Study notes, flashcards, quizzes with scores, summaries. Works from a topic, pasted notes, or an attached PDF, Word or PowerPoint file. |

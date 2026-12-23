@@ -6,9 +6,10 @@ const TOUR = [
   { find: ".composer", title: "Start here", text: "Type what you want in your own words. Lucere works out how to do it." },
   { find: "#modes", title: "How hard should it think?", text: "Fast for quick things. Normal for most things. Deep for hard questions: it checks its own answer." },
   { find: "#search-toggle", title: "Search the web", text: "Turn this on for today's news, prices and facts. You'll see the sources." },
+  { find: "#tutor-toggle", title: "Your AI tutor", text: "Learning for an exam? Turn this on. It guides you to the answer with hints, so you can do it yourself." },
   { find: "#plus", title: "Add and make", text: "Add a photo or file, or make pictures, slides and reports." },
   { find: "#voice", title: "Talk instead of typing", text: "Tap, speak, and tap again. Your words appear in the box." },
-  { find: ".nav", side: true, title: "Your spaces", text: "Agent does bigger jobs step by step. Study makes notes, flashcards and quizzes. Code builds things you can run. Library keeps everything you make." },
+  { find: ".nav", side: true, title: "Your spaces", text: "Agent does bigger jobs step by step. Study makes notes, flashcards and quizzes. Calendar remembers your exams and homework, and reminds you. Code builds things you can run. Library keeps everything you make." },
   { find: "#user-row", side: true, title: "Settings", text: "Connect more free AIs, choose what Lucere remembers, or see this tour again." },
 ];
 

@@ -30,7 +30,7 @@ os.makedirs(DATA_DIR, exist_ok=True)
 DB_PATH = os.path.join(DATA_DIR, "lucere.db")
 
 # The things the page is allowed to save for each person
-DATA_KEYS = ["lucere-chats", "lucere-projects", "lucere-library", "lucere-contacts",
+DATA_KEYS = ["lucere-dates", "lucere-remind", "lucere-tutor", "lucere-chats", "lucere-projects", "lucere-library", "lucere-contacts",
              "lucere-name", "lucere-mode", "lucere-search", "lucere-auto", "lucere-memory"]
 MAX_DATA_BYTES = 8 * 1024 * 1024   # 8 MB for each kind of data
 
@@ -138,6 +138,13 @@ def setup():
             CREATE TABLE IF NOT EXISTS app_state (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS reminders_sent (
+                user_id INTEGER NOT NULL,
+                day TEXT NOT NULL,
+                PRIMARY KEY (user_id, day)
             )
         """)
         db.execute("""
@@ -311,6 +318,7 @@ def reset_password(user_id, new_password):
 def delete_user(user_id):
     with db_lock, connect() as db:
         db.execute("DELETE FROM user_data WHERE user_id = ?", (user_id,))
+        db.execute("DELETE FROM reminders_sent WHERE user_id = ?", (user_id,))
         db.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 
@@ -412,3 +420,43 @@ def save_data(user_id, key, value):
             (user_id, key, text, time.time()),
         )
     return None
+
+
+# ======================================================================
+# 6. REMINDER EMAILS - see reminders.py
+# ======================================================================
+
+def people_to_remind():
+    """Everyone who confirmed their email, has dates, and said yes to emails."""
+    with connect() as db:
+        rows = db.execute(
+            "SELECT users.id, users.email, users.name, dates.value AS dates FROM users "
+            "JOIN user_data AS dates ON dates.user_id = users.id AND dates.key = 'lucere-dates' "
+            "JOIN user_data AS yes ON yes.user_id = users.id AND yes.key = 'lucere-remind' AND yes.value = 'true' "
+            "WHERE users.verified = 1").fetchall()
+    people = []
+    for row in rows:
+        try:
+            people.append(dict(row, dates=json.loads(row["dates"])))
+        except ValueError:
+            pass
+    return people
+
+
+def reminders_sent(day):
+    with connect() as db:
+        return db.execute("SELECT COUNT(*) AS total FROM reminders_sent WHERE day = ?", (day,)).fetchone()["total"]
+
+
+def claim_reminder(user_id, day):
+    """Write down that this person gets today's email. False if it was already written, so nobody gets two."""
+    with db_lock, connect() as db:
+        db.execute("DELETE FROM reminders_sent WHERE day < ?", (day,))
+        row = db.execute("INSERT INTO reminders_sent (user_id, day) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING user_id",
+                         (user_id, day)).fetchone()
+    return row is not None
+
+
+def undo_reminder(user_id, day):
+    with db_lock, connect() as db:
+        db.execute("DELETE FROM reminders_sent WHERE user_id = ? AND day = ?", (user_id, day))

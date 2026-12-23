@@ -38,6 +38,7 @@ import confirm
 from werkzeug.exceptions import HTTPException
 import brain
 import impress
+import reminders
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024   # uploads up to 12 MB
@@ -48,8 +49,8 @@ app.config["SESSION_COOKIE_SECURE"] = ai.public_mode()  # online: only sent over
 app.config["PERMANENT_SESSION_LIFETIME"] = 60 * 60 * 24 * 30   # stay logged in for 30 days
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-EXPORT_DIR = os.path.join(BASE_DIR, "static", "files")
 DATA_DIR = os.path.join(BASE_DIR, "data")
+EXPORT_DIR = os.path.join(DATA_DIR, "files")   # not in "static": people must be logged in to download
 os.makedirs(EXPORT_DIR, exist_ok=True)
 os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -312,6 +313,11 @@ OPEN_PATHS = {"/", "/login", "/signup", "/logout", "/info", "/auth/google", "/au
 
 
 @app.before_request
+def remind_people():
+    reminders.check()
+
+
+@app.before_request
 def load_user():
     """Find who is logged in, and unlock their keys for this request."""
     found = accounts.get_user(session.get("uid"))
@@ -324,7 +330,7 @@ def load_user():
     g.user_keys = accounts.get_keys(g.user) if g.user else {}
 
     path = request.path
-    if path in OPEN_PATHS or path.startswith(("/static/", "/verify/", "/reset/")):
+    if path in OPEN_PATHS or path.startswith(("/static/", "/verify/", "/reset/", "/stop-reminders/")):
         return None
     if g.user is None:
         if request.method == "GET" and not path.startswith(("/me/", "/download/")):
@@ -405,8 +411,9 @@ def get_things(data):
 
 
 def extra_rules(data):
-    """A project's custom instructions, plus what Lucere remembers."""
-    return (project_rules(data) + brain.background(data.get("memory"), get_things(data))).strip()
+    """A project's custom instructions, what Lucere remembers, and the next exam and homework dates."""
+    return (project_rules(data) + brain.background(data.get("memory"), get_things(data))
+            + reminders.as_rules(data.get("dates"))).strip()
 
 
 def asked_text(data):
@@ -1030,6 +1037,15 @@ def monday_start():
     return (today - weekday) * 86400 - 4 * 3600
 
 
+@app.route("/stop-reminders/<token>", methods=["GET", "POST"])
+def stop_reminders(token):
+    """The link at the bottom of every reminder email. It works without logging in."""
+    user = reminders.read_stop_token(token)
+    if user and request.method == "POST":      # a button, because some mail apps open every link by themselves
+        accounts.save_data(user["id"], "lucere-remind", False)
+    return render_template("stop.html", known=user is not None, done=bool(user) and request.method == "POST")
+
+
 @app.route("/admin")
 def admin_page():
     """Only the email in ADMIN_EMAIL can see this. Everyone else gets 'not found'."""
@@ -1073,6 +1089,7 @@ def info():
         "trial_left": trial_left(),
         "own_keys": ai.has_own_keys(),
         "search_limit": SEARCH_LIMIT,
+        "mail": confirm.confirm_ready(),
     })
 
 
@@ -1135,7 +1152,10 @@ def chat():
                             "image_prompt": brief["prompt"], "next_images": brief["next"], "sources": [], "note": ""})
         print("Image request failed, answering in words instead")
 
+    tutor = data.get("tutor") is True and data.get("space") != "code"
     rules = ai.CODE_RULES if data.get("space") == "code" else ai.CHAT_RULES
+    if tutor:
+        rules = rules + " " + ai.TUTOR_RULES
     if extra_rules(data):
         rules = rules + " " + extra_rules(data)
 
@@ -1167,6 +1187,8 @@ def chat():
         reply = ai.ask_ai(ai.VISION_PLAN, history + [new_message], rules)
     elif data.get("space") == "code":
         reply = ai.ask_ai(ai.CODE_PLAN, history + [new_message], rules)
+    elif data.get("mode") == "deep" and tutor:   # no second AI here: it would "fill the gaps" and give the answer away
+        reply = ai.ask_ai(ai.DEEP_PLAN, history + [new_message], rules)
     elif data.get("mode") == "deep":
         reply = ai.ask_deep(history + [new_message], rules)
     elif data.get("mode") == "fast":
@@ -1177,7 +1199,7 @@ def chat():
     if not reply:
         return busy_error()
     return jsonify({"reply": reply, "sources": sources, "note": note, "searched": searched if sources else [],
-                    "suggest_search": suggest_search(question, reply, history, data)})
+                    "suggest_search": "" if tutor else suggest_search(question, reply, history, data)})
 
 
 @app.route("/route", methods=["POST"])
@@ -1298,7 +1320,7 @@ def document():
     blocked = use_trial()
     if blocked:
         return blocked
-    body = features.write_document(kind, topic, notes, asked_text(data) + project_rules(data) + "\n")
+    body = features.write_document(kind, topic, notes, asked_text(data) + project_rules(data) + reminders.as_rules(data.get("dates")) + "\n")
     if not body:
         return busy_error()
     return jsonify({"title": title_from(body, study_title(topic)), "body": body})
