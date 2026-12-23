@@ -250,7 +250,7 @@ def quick_decision(message, things):
     if TOOL_HINT.search(text) and not (is_question(text) and needs_search(text)):
         return None
     # A short follow-up to something Lucere made ("harder", "add costs") needs a closer look
-    if things and things[-1]["kind"] != "answer" and len(text.split()) <= 15 and not is_question(text):
+    if things and things[-1]["kind"] != "answer" and len(text.split()) <= 30 and not is_question(text):
         return None
     return answer("chat", message, search=needs_search(text))
 
